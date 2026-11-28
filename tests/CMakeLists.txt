@@ -312,6 +312,11 @@ target_compile_definitions(tessera_cli_test PRIVATE
     TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>
     TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>
     TESSERA_SMS=$<BOOL:$<AND:$<BOOL:${TESSERA_BUILD_MEGADRIVE}>,$<BOOL:${TESSERA_BUILD_SMS}>>>)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
+    add_dependencies(tessera_cli_test tessera_generate_fixture_roms)
+    target_compile_definitions(tessera_cli_test PRIVATE
+        TESSERA_ORIGINAL_ROM="${PROJECT_BINARY_DIR}/fixtures/ayther_synthetic.md")
+endif()
 tessera_copy_diagnostic_runtime(tessera_cli_test)
 add_test(NAME integration.cli COMMAND tessera_cli_test "${PROJECT_BINARY_DIR}/src/tessera.exe")
 set_tests_properties(integration.cli PROPERTIES LABELS "integration;phase1" TIMEOUT 120)

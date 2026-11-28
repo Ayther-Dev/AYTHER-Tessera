@@ -6,14 +6,17 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <limits>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <windows.h>
 
 namespace tessera::cli {
 using Bytes = std::vector<std::uint8_t>;
@@ -151,26 +154,73 @@ inline Bytes demo_memory() {
     result.push_back(static_cast<std::uint8_t>(3 + 17 * index));
   return result;
 }
-inline Bytes demo_config(const tessera_backend_info_v1 &backend, View memory) {
-  Bytes result;
-  scalar(result, 1, 1, 0);
-  field(result, 2, 6, text_bytes(fixed_string(backend.id)));
-  field(result, 3, 5, backend.build_id);
-  scalar(result, 4, 1, 0);
-  scalar(result, 5, 1, 48000);
-  std::vector<Bytes> controls;
-  for (unsigned index = 0; index < 8; ++index) {
-    Bytes item;
-    scalar(item, 1, 1, 0);
-    scalar(item, 2, 1, index);
-    scalar(item, 3, 1, 1);
-    scalar(item, 4, 2, 0);
-    scalar(item, 5, 2, 1);
-    controls.push_back(std::move(item));
-  }
-  field(result, 6, 8, array(controls));
-  field(result, 7, 5, sha256(memory));
+inline Bytes build_config(std::string_view id, View memory) {
+  auto info = init<tessera_session_config_info_v1>();
+  const auto id_bytes = text_bytes(id);
+  info.backend_id = view(id_bytes);
+  info.initial_persistent_memory = {memory.data(), memory.size()};
+  auto context = init<tessera_context_v1>();
+  std::uint64_t required = 0;
+  const auto first =
+      tessera_session_config_build_v1(&info, {nullptr, 0}, &required, &context);
+  if (first != TESSERA_BUFFER_TOO_SMALL)
+    throw ClientError{context};
+  ensure(required <= file_limit, TESSERA_BUDGET_EXCEEDED);
+  Bytes result(static_cast<std::size_t>(required));
+  require_ok(tessera_session_config_build_v1(
+                 &info, {result.data(), result.size()}, &required, &context),
+             context);
   return result;
+}
+inline void write_file_atomic(const std::filesystem::path &target, View bytes) {
+  std::error_code ec;
+  if (target.empty() || std::filesystem::is_directory(target, ec))
+    fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
+         "La ruta de salida no es un archivo válido.");
+  const auto parent = target.parent_path();
+  const auto filename = target.filename().wstring();
+  if (filename.empty())
+    fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
+         "La ruta de salida no es un archivo válido.");
+  static std::atomic<std::uint64_t> counter{0};
+  const auto seq = counter.fetch_add(1, std::memory_order_relaxed);
+  const auto pid = static_cast<std::uint64_t>(GetCurrentProcessId());
+  const auto tick = static_cast<std::uint64_t>(GetTickCount64());
+  wchar_t suffix[32]{};
+  std::swprintf(suffix, 32, L".%08llx%08llx.tmp",
+                static_cast<unsigned long long>(pid ^ tick),
+                static_cast<unsigned long long>(seq));
+  const auto temp_name = L"." + filename + suffix;
+  const auto temp_path =
+      parent.empty() ? std::filesystem::path(temp_name) : (parent / temp_name);
+  HANDLE handle = CreateFileW(temp_path.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+  if (handle == INVALID_HANDLE_VALUE)
+    fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
+         "No se pudo crear el archivo temporal de salida.");
+  bool ok = true;
+  std::size_t written_total = 0;
+  while (written_total < bytes.size()) {
+    const auto chunk = static_cast<DWORD>(std::min<std::size_t>(
+        bytes.size() - written_total, std::numeric_limits<DWORD>::max()));
+    DWORD written = 0;
+    if (!WriteFile(handle, bytes.data() + written_total, chunk, &written,
+                   nullptr) ||
+        written == 0) {
+      ok = false;
+      break;
+    }
+    written_total += written;
+  }
+  if (ok && !FlushFileBuffers(handle))
+    ok = false;
+  CloseHandle(handle);
+  if (!ok || !MoveFileExW(temp_path.c_str(), target.c_str(),
+                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    DeleteFileW(temp_path.c_str());
+    fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
+         "No se pudo escribir el archivo de salida.");
+  }
 }
 inline std::array<tessera_input_assignment_v1, 8>
 digital_inputs(std::uint32_t mask = 0) {
