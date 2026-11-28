@@ -35,7 +35,36 @@ propia constan en [FX-01](../tests/fixtures/synthetic/README.md).
 `backend list` declara IDs, versiones, build_id, tipo, sistema y capacidades.
 `detect ARCHIVO [--system mega-drive]` inspecciona bytes mediante la API; no usa
 la extensión para elegir un backend. La CLI conserva los rechazos de contenido
-desconocido/ambiguo/inválido y selección incompatible.
+desconocido/ambiguo/inválido y selección incompatible. Detectar un sistema no
+garantiza que su backend esté compilado y registrado en todos los builds.
+
+## Generación de configuración (`config build`)
+
+```powershell
+& $cli config build --backend megadrive --out './config.bin'
+& $cli config build --backend synthetic.complete --out './config.bin' --initial-memory './mem.bin'
+```
+
+`config build --backend <id> --out <archivo> [--initial-memory <archivo>]`
+invoca `tessera_session_config_build_v1` (ABI 1.2) y escribe los bytes TLV
+canónicos aceptados por `replay` en ese mismo binario:
+
+- **Memoria por defecto** (cuando se omite `--initial-memory`): `megadrive` y
+  `clownmdemu` usan 65 536 bytes a cero; `mastersystem`, `gamegear` y `sg1000`
+  usan memoria vacía; `synthetic.minimal` y `synthetic.complete` usan la
+  semilla FX-01 de 16 bytes.
+- **Ligadura al build:** el archivo generado incluye el `build_id` de la
+  biblioteca y debe regenerarse en cada build. Un error `INVALID_ARGUMENT` en
+  `PHASE_CREATE` al ejecutar `replay` suele indicar una configuración generada
+  por otro build.
+- **Escritura atómica:** `--out` se escribe mediante un archivo temporal en el
+  mismo directorio y reemplazo atómico (`MoveFileExW` con `WRITE_THROUGH`). Si
+  otro proceso mantiene `--out` abierto, la operación falla con código de salida
+  `1` dejando el archivo original intacto.
+- **Informe JSON y códigos de salida:** devuelve `0` en éxito (con `backend`,
+  `build_id`, `config_bytes`, `config_sha256`, `memory_bytes`, `memory_sha256`
+  y `memory_source` en `"default"` o `"file"`), `1` ante fallos de API/datos/E/S
+  y `2` por uso inválido.
 
 Desde `v0.2.0` la lista incluye `megadrive`, el núcleo Mega Drive propio (spec
 008), antes de los dos sintéticos. Una sesión sin `backend_id` sobre contenido
