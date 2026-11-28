@@ -131,8 +131,35 @@ add_executable(tessera_md_determinism_test integration/md_determinism_test.cpp)
 target_include_directories(tessera_md_determinism_test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/tests")
 target_link_libraries(tessera_md_determinism_test PRIVATE Tessera::core Tessera::build_options doctest::doctest)
 tessera_copy_diagnostic_runtime(tessera_md_determinism_test)
-add_test(NAME integration.md_determinism COMMAND tessera_md_determinism_test --test-case=*synthetic*,*one\ process*)
-set_tests_properties(integration.md_determinism PROPERTIES LABELS "integration;phase1;md" TIMEOUT 600)
+set(TESSERA_MD_DETERMINISM_ROMS
+    bus_sweep
+    dma_fifo
+    fm_psg_audible
+    fm_psg_sweep
+    hint_counter
+    modes_sweep
+    pad_frames
+    sprite_limits
+    vint_counter
+    z80_int)
+foreach(rom IN LISTS TESSERA_MD_DETERMINISM_ROMS)
+    add_test(NAME integration.md_determinism.${rom}
+        COMMAND tessera_md_determinism_test "--test-case=*synthetic*" "--subcase=${rom}")
+    set_tests_properties(integration.md_determinism.${rom}
+        PROPERTIES LABELS "integration;phase1;md" TIMEOUT 180)
+endforeach()
+add_test(NAME integration.md_determinism.one_process
+    COMMAND tessera_md_determinism_test "--test-case=*one process*")
+set_tests_properties(integration.md_determinism.one_process
+    PROPERTIES LABELS "integration;phase1;md" TIMEOUT 60)
+string(JOIN ";" _md_det_roms_joined ${TESSERA_MD_DETERMINISM_ROMS})
+add_test(NAME integration.md_determinism.coverage
+    COMMAND "${CMAKE_COMMAND}"
+        "-DBINARY=$<TARGET_FILE:tessera_md_determinism_test>"
+        "-DEXPECTED_ROMS=${_md_det_roms_joined}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/integration/check_md_determinism_coverage.cmake")
+set_tests_properties(integration.md_determinism.coverage
+    PROPERTIES LABELS "integration;phase1;md" TIMEOUT 30)
 
 add_executable(tessera_md_reset_test integration/md_reset_test.cpp)
 target_include_directories(tessera_md_reset_test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${PROJECT_SOURCE_DIR}/tests")
