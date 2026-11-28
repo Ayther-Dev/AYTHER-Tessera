@@ -343,6 +343,15 @@ add_test(NAME package.installed_consumer COMMAND "${CMAKE_COMMAND}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/package_consumer/verify_package.cmake")
 set_tests_properties(package.installed_consumer PROPERTIES
     LABELS "package;integration;phase2" TIMEOUT 180 RUN_SERIAL TRUE)
+add_test(NAME example.hola_sesion COMMAND "${CMAKE_COMMAND}"
+    "-DPRODUCER_BUILD=${PROJECT_BINARY_DIR}"
+    "-DEXAMPLE_SOURCE=${PROJECT_SOURCE_DIR}/examples/hola_sesion"
+    "-DC_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DGENERATOR=${CMAKE_GENERATOR}" "-DCONFIG=$<CONFIG>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/example/verify_example.cmake")
+set_tests_properties(example.hola_sesion PROPERTIES
+    LABELS "example;integration" TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
 if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
