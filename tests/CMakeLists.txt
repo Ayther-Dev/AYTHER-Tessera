@@ -319,7 +319,7 @@ if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
 endif()
 tessera_copy_diagnostic_runtime(tessera_cli_test)
 add_test(NAME integration.cli COMMAND tessera_cli_test "${PROJECT_BINARY_DIR}/src/tessera.exe")
-set_tests_properties(integration.cli PROPERTIES LABELS "integration;phase1" TIMEOUT 120)
+set_tests_properties(integration.cli PROPERTIES LABELS "integration;phase1;cli" TIMEOUT 120)
 
 add_executable(tessera_replay_test integration/replay_test.cpp support/canonical_hash.cpp)
 target_include_directories(tessera_replay_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

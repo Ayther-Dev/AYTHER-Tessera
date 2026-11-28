@@ -44,6 +44,11 @@ jobs:
           ./tools/check.ps1 -Preset windows-dev -Stage Configure -Jobs 4
           ./tools/check.ps1 -Preset windows-dev -Stage Build -Jobs 4
           ctest --test-dir build/windows-dev --output-on-failure -j 4
+      - name: Verify TESSERA_BUILD_SMS=OFF incrementally
+        run: |
+          ./tools/check.ps1 -Preset windows-dev-sms-off -Stage Configure -Jobs 4
+          ./tools/check.ps1 -Preset windows-dev-sms-off -Stage Build -Jobs 4
+          ctest --test-dir build/windows-dev -L '^(contract|cli|package|sms_off|example)$' --output-on-failure -j 4
       # Engine and Runtime acceptance run in their declared environments when implemented.
       # This job builds exactly what is installed and published: no AGPL component.
       # The FX-01 replay, contracts, CLI, and installed consumer run here.
