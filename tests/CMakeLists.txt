@@ -21,12 +21,29 @@ endfunction()
 add_executable(tessera_native_api_test contract/native_api_test.cpp contract/abi_c_test.c)
 target_include_directories(tessera_native_api_test PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(tessera_native_api_test PRIVATE Tessera::build_options doctest::doctest)
+target_compile_definitions(tessera_native_api_test PRIVATE
+    TESSERA_SMS=$<BOOL:$<AND:$<BOOL:${TESSERA_BUILD_MEGADRIVE}>,$<BOOL:${TESSERA_BUILD_SMS}>>>)
 if(TARGET Tessera::core)
     target_link_libraries(tessera_native_api_test PRIVATE Tessera::core)
 endif()
 tessera_copy_diagnostic_runtime(tessera_native_api_test)
 add_test(NAME contract.native_api COMMAND tessera_native_api_test)
 set_tests_properties(contract.native_api PROPERTIES LABELS "contract;phase1" TIMEOUT 30)
+
+add_executable(tessera_session_config_test contract/session_config_test.cpp)
+target_include_directories(tessera_session_config_test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/../src/generated")
+target_link_libraries(tessera_session_config_test PRIVATE Tessera::core Tessera::build_options doctest::doctest PicoSHA2::PicoSHA2)
+target_compile_definitions(tessera_session_config_test PRIVATE TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>)
+tessera_copy_diagnostic_runtime(tessera_session_config_test)
+add_test(NAME contract.session_config COMMAND tessera_session_config_test)
+set_tests_properties(contract.session_config PROPERTIES LABELS "contract;phase1" TIMEOUT 30)
+
+add_executable(tessera_session_config_concurrency_test contract/session_config_concurrency_test.cpp)
+target_include_directories(tessera_session_config_concurrency_test PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(tessera_session_config_concurrency_test PRIVATE Tessera::core Tessera::build_options)
+tessera_copy_diagnostic_runtime(tessera_session_config_concurrency_test)
+add_test(NAME contract.session_config_concurrency COMMAND tessera_session_config_concurrency_test)
+set_tests_properties(contract.session_config_concurrency PROPERTIES LABELS "contract;phase1" TIMEOUT 30)
 
 add_executable(tessera_synthetic_test unit/synthetic_backend_test.cpp)
 target_include_directories(tessera_synthetic_test PRIVATE "${PROJECT_SOURCE_DIR}/src")
@@ -66,12 +83,22 @@ tessera_copy_diagnostic_runtime(tessera_md_cart_test)
 add_test(NAME unit.md_cart COMMAND tessera_md_cart_test)
 set_tests_properties(unit.md_cart PROPERTIES LABELS "unit;phase1;md" TIMEOUT 30)
 
+if(TESSERA_BUILD_SMS)
 add_executable(tessera_sms_system_test unit/sms_system_test.cpp)
 target_include_directories(tessera_sms_system_test PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(tessera_sms_system_test PRIVATE Tessera::core Tessera::build_options doctest::doctest PicoSHA2::PicoSHA2)
 tessera_copy_diagnostic_runtime(tessera_sms_system_test)
 add_test(NAME unit.sms_system COMMAND tessera_sms_system_test)
 set_tests_properties(unit.sms_system PROPERTIES LABELS "unit;phase6;sms" TIMEOUT 30)
+endif()
+if(TESSERA_BUILD_MEGADRIVE AND NOT TESSERA_BUILD_SMS AND NOT TESSERA_BUILD_CLOWN_REFERENCE)
+add_executable(tessera_sms_off_test contract/sms_off_test.cpp)
+target_include_directories(tessera_sms_off_test PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(tessera_sms_off_test PRIVATE Tessera::core Tessera::build_options doctest::doctest)
+tessera_copy_diagnostic_runtime(tessera_sms_off_test)
+add_test(NAME contract.sms_off COMMAND tessera_sms_off_test)
+set_tests_properties(contract.sms_off PROPERTIES LABELS "contract;sms_off" TIMEOUT 30)
+endif()
 
 add_executable(tessera_md_special_cart_test unit/md_special_cart_test.cpp)
 target_include_directories(tessera_md_special_cart_test PRIVATE "${PROJECT_SOURCE_DIR}/src")
@@ -283,10 +310,16 @@ add_executable(tessera_cli_test integration/cli_test.cpp)
 target_link_libraries(tessera_cli_test PRIVATE Tessera::build_options doctest::doctest nlohmann_json::nlohmann_json)
 target_compile_definitions(tessera_cli_test PRIVATE
     TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>
-    TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>)
+    TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>
+    TESSERA_SMS=$<BOOL:$<AND:$<BOOL:${TESSERA_BUILD_MEGADRIVE}>,$<BOOL:${TESSERA_BUILD_SMS}>>>)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
+    add_dependencies(tessera_cli_test tessera_generate_fixture_roms)
+    target_compile_definitions(tessera_cli_test PRIVATE
+        TESSERA_ORIGINAL_ROM="${PROJECT_BINARY_DIR}/fixtures/ayther_synthetic.md")
+endif()
 tessera_copy_diagnostic_runtime(tessera_cli_test)
 add_test(NAME integration.cli COMMAND tessera_cli_test "${PROJECT_BINARY_DIR}/src/tessera.exe")
-set_tests_properties(integration.cli PROPERTIES LABELS "integration;phase1" TIMEOUT 120)
+set_tests_properties(integration.cli PROPERTIES LABELS "integration;phase1;cli" TIMEOUT 120)
 
 add_executable(tessera_replay_test integration/replay_test.cpp support/canonical_hash.cpp)
 target_include_directories(tessera_replay_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -310,11 +343,18 @@ add_test(NAME package.installed_consumer COMMAND "${CMAKE_COMMAND}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/package_consumer/verify_package.cmake")
 set_tests_properties(package.installed_consumer PROPERTIES
     LABELS "package;integration;phase2" TIMEOUT 180 RUN_SERIAL TRUE)
+add_test(NAME example.hola_sesion COMMAND "${CMAKE_COMMAND}"
+    "-DPRODUCER_BUILD=${PROJECT_BINARY_DIR}"
+    "-DEXAMPLE_SOURCE=${PROJECT_SOURCE_DIR}/examples/hola_sesion"
+    "-DC_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DGENERATOR=${CMAKE_GENERATOR}" "-DCONFIG=$<CONFIG>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/example/verify_example.cmake")
+set_tests_properties(example.hola_sesion PROPERTIES
+    LABELS "example;integration" TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
-# Mega Drive tests need the ClownMDEmu reference backend (AGPL-3.0), which is
-# built only in the local reference tree and never distributed.
-if(TESSERA_BUILD_CLOWN_REFERENCE)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
 set(TESSERA_GENERATED_FIXTURES "${PROJECT_BINARY_DIR}/fixtures")
 add_executable(tessera_fixture_roms fixtures/graphics-replacement/generate_roms.cpp)
 target_include_directories(tessera_fixture_roms PRIVATE
@@ -330,6 +370,27 @@ add_custom_command(OUTPUT
 add_custom_target(tessera_generate_fixture_roms ALL DEPENDS
     "${TESSERA_GENERATED_FIXTURES}/ayther_synthetic.md"
     "${TESSERA_GENERATED_FIXTURES}/fx03_rom.md")
+endif()
+
+add_executable(tessera_session_config_create_test integration/session_config_create_test.cpp)
+target_include_directories(tessera_session_config_create_test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(tessera_session_config_create_test PRIVATE Tessera::core Tessera::build_options doctest::doctest PicoSHA2::PicoSHA2)
+target_compile_definitions(tessera_session_config_create_test PRIVATE
+    TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>
+    TESSERA_SMS=$<BOOL:$<AND:$<BOOL:${TESSERA_BUILD_MEGADRIVE}>,$<BOOL:${TESSERA_BUILD_SMS}>>>
+    TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
+    add_dependencies(tessera_session_config_create_test tessera_generate_fixture_roms)
+    target_compile_definitions(tessera_session_config_create_test PRIVATE
+        TESSERA_ORIGINAL_ROM="${TESSERA_GENERATED_FIXTURES}/ayther_synthetic.md")
+endif()
+tessera_copy_diagnostic_runtime(tessera_session_config_create_test)
+add_test(NAME integration.session_config_create COMMAND tessera_session_config_create_test)
+set_tests_properties(integration.session_config_create PROPERTIES LABELS "integration;phase1" TIMEOUT 60)
+
+# Mega Drive tests need the ClownMDEmu reference backend (AGPL-3.0), which is
+# built only in the local reference tree and never distributed.
+if(TESSERA_BUILD_CLOWN_REFERENCE)
 
 add_executable(tessera_megadrive_session_test integration/megadrive_session_test.cpp)
 target_include_directories(tessera_megadrive_session_test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")

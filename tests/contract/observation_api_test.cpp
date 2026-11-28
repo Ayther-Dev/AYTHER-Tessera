@@ -43,16 +43,15 @@ SIG(tessera_observation_frame_delta_poll_v1, tessera_obs_frame_delta_v1 *,
 SIG(tessera_observation_frame_delta_since_v1, uint64_t,
     tessera_obs_frame_delta_v1 *, uint32_t);
 
-static_assert(TESSERA_ABI_MINOR == 1, "la API 1.1 sube el menor");
+static_assert(TESSERA_ABI_MINOR >= 1, "la API 1.1+ sube el menor");
 
 TEST_CASE("la API 1.1 declara las 13 funciones de observación") {
-  CHECK(TESSERA_ABI_MINOR == 1);
+  CHECK(TESSERA_ABI_MINOR >= 1);
 }
 
 TEST_CASE("limites de observación publicados (TP-006.6, RNF-5)") {
   tessera_observation_limits_v1 out{};
-  out.header = {static_cast<uint32_t>(sizeof(out)), TESSERA_ABI_MAJOR,
-                TESSERA_ABI_MINOR};
+  out.header = {static_cast<uint32_t>(sizeof(out)), TESSERA_ABI_MAJOR, 0};
   tessera_context_v1 ctx{};
   ctx.header = {static_cast<uint32_t>(sizeof(ctx)), TESSERA_ABI_MAJOR, 0};
   REQUIRE(tessera_observation_limits_query_v1(0, &out, &ctx) == TESSERA_OK);

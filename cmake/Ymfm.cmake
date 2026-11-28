@@ -37,10 +37,13 @@ function(tessera_add_ymfm)
     endif()
 
     set(root "${PROJECT_SOURCE_DIR}/${include_dir}")
-    add_library(tessera_ymfm OBJECT "${root}/ymfm_adpcm.cpp" "${root}/ymfm_ssg.cpp"
-        "${root}/ymfm_opl.cpp" "${root}/ymfm_pcm.cpp"
-        "${PROJECT_SOURCE_DIR}/src/md/ymfm_instantiate.cpp"
-        "${PROJECT_SOURCE_DIR}/src/sms/ymfm_opll_instantiate.cpp")
+    set(ymfm_sources "${root}/ymfm_adpcm.cpp" "${root}/ymfm_ssg.cpp"
+        "${root}/ymfm_pcm.cpp" "${PROJECT_SOURCE_DIR}/src/md/ymfm_instantiate.cpp")
+    if(TESSERA_BUILD_SMS)
+        list(APPEND ymfm_sources "${root}/ymfm_opl.cpp"
+            "${PROJECT_SOURCE_DIR}/src/sms/ymfm_opll_instantiate.cpp")
+    endif()
+    add_library(tessera_ymfm OBJECT ${ymfm_sources})
     target_include_directories(tessera_ymfm SYSTEM PUBLIC "${root}")
     if(MSVC)
     target_compile_options(tessera_ymfm PRIVATE /W0)

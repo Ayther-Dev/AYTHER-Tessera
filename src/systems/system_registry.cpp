@@ -3,17 +3,28 @@
 #if TESSERA_CLOWN_REFERENCE
 #include "backends/megadrive/megadrive_backend.hpp"
 #endif
+#ifndef TESSERA_SMS
+#define TESSERA_SMS 0
+#endif
 #if TESSERA_MEGADRIVE
 #include "md/md_backend.hpp"
+#endif
+#if TESSERA_SMS
 #include "sms/sms_backend.hpp"
 #endif
 #include "systems/system_detector.hpp"
 namespace tessera {
 std::span<const SystemRegistration> SystemRegistry::registrations() {
-  static const std::array<SystemRegistration, kRegistrationCount> entries{{
+  constexpr std::size_t count = 2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) +
+                                (TESSERA_MEGADRIVE ? 1 : 0) +
+                                (TESSERA_SMS ? 3 : 0);
+  static_assert(count <= kMaxRegistrations);
+  static const std::array<SystemRegistration, count> entries{{
 #if TESSERA_MEGADRIVE
       {"megadrive", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_MEGA_DRIVE, 0x1FFF,
        md::make_backend},
+#endif
+#if TESSERA_SMS
       {"mastersystem", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_MASTER_SYSTEM,
        0x1FFF, sms::make_backend},
       {"gamegear", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_GAME_GEAR, 0x1FFF,
@@ -30,6 +41,12 @@ std::span<const SystemRegistration> SystemRegistry::registrations() {
       {"synthetic.complete", TESSERA_BACKEND_TEST, TESSERA_SYSTEM_NONE, 0x1FFF,
        make_synthetic_backend}}};
   return entries;
+}
+const SystemRegistration *SystemRegistry::find(std::string_view id) {
+  for (const auto &entry : registrations())
+    if (entry.id == id)
+      return &entry;
+  return nullptr;
 }
 std::unique_ptr<IEmulatedSystem> SystemRegistry::create(std::string_view id,
                                                         wire::View content,
@@ -50,18 +67,21 @@ std::string SystemRegistry::resolve(std::string_view requested,
                                     wire::View content,
                                     std::uint32_t system_override) {
   require(system_override <= TESSERA_SYSTEM_SG1000);
-  for (const auto &entry : registrations())
-    if (entry.id == requested) {
-      require(system_override == entry.system, TESSERA_INVALID_CONTENT);
-      if (entry.kind == TESSERA_BACKEND_PRODUCT) {
+  if (const auto *entry = find(requested)) {
+    require(system_override == entry->system, TESSERA_INVALID_CONTENT);
+    if (entry->kind == TESSERA_BACKEND_PRODUCT) {
+      if (entry->system == TESSERA_SYSTEM_SG1000) {
+        require(!content.empty(), TESSERA_INVALID_CONTENT);
+      } else {
         const auto detection = SystemDetector::detect(content, system_override);
         require(detection.status == TESSERA_OK &&
-                    detection.info.system == entry.system,
+                    detection.info.system == entry->system,
                 detection.status == TESSERA_OK ? TESSERA_INVALID_CONTENT
                                                : detection.status);
       }
-      return std::string(entry.id);
     }
+    return std::string(entry->id);
+  }
   if (requested.empty()) {
     const auto detection = SystemDetector::detect(content, system_override);
     require(detection.status == TESSERA_OK, detection.status);

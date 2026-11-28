@@ -1,22 +1,27 @@
 # AYTHER Tessera
 
 Núcleo abierto de emulación multisistema para ejecución determinista,
-observabilidad estructurada y sustitución de gráficos y audio en ejecución.
+observabilidad estructurada y sustitución gráfica en ejecución.
 
-**Estado:** fases 0–4 completadas localmente (T001–T029) y fase 5 en curso
-(T033 cerrada; T030–T032 y T034–T036 abiertas). El MVP aún no está aceptado.
-Se seleccionó ClownMDEmu tras compararlo con ares y comprobar estado completo,
-PCM canónico, replay, restauración entre procesos y respaldo original íntegro.
-La fase 1 añade la API C, núcleo sintético autónomo y CLI con observación retenida,
-controles transaccionales y replay por procesos; las fases 2–4, la integración
-nativa con Engine, checkpoints y observación/sustitución. Hay un PR borrador por
-repositorio (Tessera #1, Engine #48 y Runtime #55); falta publicar la cadena de
-paquetes Tessera→Engine→Runtime. Consultar los resultados de las
+**Estado al 2026-11-28:** el MVP nativo de Windows x64 y Mega Drive obtuvo
+[aceptación técnica](specs/001-mvp-core/acceptance-report.md) el 2026-10-20.
+Sus fases 0–5 y tareas T001–T036 figuran cerradas; se verificó la cadena de
+paquetes Tessera→Engine→Runtime y un perfil GPU/audio en CI privado. La
+aceptación técnica no equivale a fusionar los PR de aquel corte. Desde entonces
+se incorporaron el núcleo propio de Mega Drive y los backends Master System,
+Game Gear y SG-1000. La línea 0.2 sigue en candidatos `v0.2.0-rc` y no tiene
+versión estable. La [paridad con gpgx](docs/parity-exceptions.md) conserva
+divergencias de identidad de audio; la adopción por defecto en los productos
+corresponde a una puerta posterior de la [hoja de ruta](docs/roadmap.md).
+
+El MVP utilizó ClownMDEmu tras compararlo con ares. Las
 [fases 0](docs/phase-0-results.md), [1](docs/phase-1-results.md),
-[2](docs/phase-2-results.md) y [3](docs/phase-3-results.md), y el progreso de las
-[fases 4](docs/phase-4-progress.md) y [5](docs/phase-5-progress.md).
+[2](docs/phase-2-results.md), [3](docs/phase-3-results.md),
+[4](docs/phase-4-progress.md) y [5](docs/phase-5-progress.md) conservan la
+evidencia de ese hito. El backend ClownMDEmu permanece solo como referencia
+local y no forma parte del producto distribuido.
 
-**Núcleo Mega Drive propio (spec 008, desde `v0.2.0`).** El backend de producto
+**Núcleo Mega Drive propio (spec 008, línea 0.2).** El backend de producto
 de Mega Drive es `megadrive`, un núcleo propio escrito en sala limpia y
 contrastado contra Genesis Plus GX como caja negra: 68000 (Moira), Z80 (floooh/chips),
 YM2612 (ymfm), PSG, VDP con FIFO y DMA, mandos de tres y seis botones, SRAM y la
@@ -28,24 +33,23 @@ difiere del oráculo y por qué.
 
 ## Alcance y arquitectura aprobados
 
-El MVP inicial es Windows x64 y Mega Drive. Tessera detectará el sistema y
-despachará su implementación mediante una API C nativa, utilizable sin interfaz
-gráfica. Engine consumirá esa API directamente y conservará identificación de
-recursos, paquetes `.ay` y composición HD. Runtime y Lab consumirán Engine.
+El MVP inicial cubrió Windows x64 y Mega Drive. Tessera detecta el sistema y
+despacha su implementación mediante una API C nativa, utilizable sin interfaz
+gráfica. La ruta MVP validada conecta Tessera con Engine y Runtime, conservando
+identificación de recursos, paquetes `.ay` y composición HD. La fase 6 añadió
+backends nativos de Master System, Game Gear y SG-1000; su alcance y validación
+son distintos de los criterios de aceptación del MVP inicial.
 
 La ruta nativa no requiere libretro. Observación y presentación deben conservar
 el estado emulado y las salidas originales; el respaldo utiliza el vídeo original.
 Otros sistemas, editor nuevo y sustitución sonora quedan fuera del MVP.
-La ampliación multisistema y de audio requiere implementación y validación propias.
+Los backends añadidos después del MVP requieren su propia validación; la
+sustitución sonora sigue fuera de ese alcance.
 
-El MVP debe demostrar replay de 3.000 frames, restauración entre procesos,
-capturas coherentes, sustitución gráfica real y presentación mediante Runtime.
-El qualifier de fase 0 verificó tres pares de 3.000 frames y seis continuaciones
-de 500 frames, con hashes de estado, vídeo y PCM sin divergencias. Son pruebas
-privadas de viabilidad. FX-01 verifica ahora ambos perfiles por la API pública:
-doce procesos nuevos, 36.000 frames y tres hashes por frame contra un oráculo
-independiente. Engine y Runtime siguen pendientes, al igual que FX-02 completo
-y FX-03. La demo propia de fase 0 es una semilla de FX-02.
+El MVP demostró replay de 3.000 frames, restauración entre procesos, capturas
+coherentes, sustitución gráfica real y presentación mediante Runtime. El
+[informe de aceptación](specs/001-mvp-core/acceptance-report.md) identifica
+las pruebas FX-01, FX-02 y FX-03 y sus límites de medición.
 
 ## Compilación y validación local
 
@@ -82,11 +86,38 @@ los candidatos se construyen con un trabajo para limitar memoria.
 ./build/windows-dev/src/tessera.exe demo --backend synthetic.complete --scenario action --frames 3000 --observer two-readers
 ```
 
+## Ejemplo en C (`examples/hola_sesion`)
+
+El ejemplo [hola_sesion](examples/hola_sesion/main.c) en C11 consume el paquete
+instalado de Tessera mediante `find_package(Tessera 0.2 CONFIG REQUIRED)`,
+construye la configuración de sesión con `tessera_session_config_build_v1`,
+avanza 300 frames y exporta el último frame original en formato PPM P6.
+
+```powershell
+# 1. Instalar el paquete compilado en un prefijo local
+cmake --install build/windows-dev --prefix C:\temp\tessera-pkg
+
+# 2. Configurar y compilar el ejemplo desde un directorio limpio
+cmake -S examples/hola_sesion -B C:\temp\hola-build -G Ninja `
+  -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=C:\temp\tessera-pkg
+cmake --build C:\temp\hola-build
+
+# 3. Modo sintético (sin argumentos -> hola_sesion.ppm, 16x16)
+C:\temp\hola-build\hola_sesion.exe
+# api 1.2
+# backend=synthetic.complete frame=16x16 out=hola_sesion.ppm
+
+# 4. Modo ROM (Mega Drive -> salida.ppm, 320x224)
+C:\temp\hola-build\hola_sesion.exe ruta\a\rom.md C:\temp\salida.ppm
+# api 1.2
+# backend=megadrive frame=320x224 out=C:\temp\salida.ppm
+```
+
 La [hoja de ruta](docs/roadmap.md) resume las decisiones de alcance, las fases y las puertas.
 La [guía de CLI](docs/cli.md) describe trazas, generación de fixtures e informes.
 Mega Drive se reconoce por bytes y se abre con `megadrive`; ClownMDEmu, en el
-árbol de referencia, solo se elige por su id. Los perfiles TEST no anuncian
-checkpoint; su implementación sigue T022/T023.
+árbol de referencia, solo se elige por su id.
 
 ## Documentación del MVP
 
@@ -114,7 +145,7 @@ instala ni se publica: el backend Mega Drive basado en ellos es una referencia
 local para el banco diferencial. Se compila solo con
 `-DTESSERA_BUILD_CLOWN_REFERENCE=ON` (preset `windows-clown-reference`), en un
 árbol separado que no se puede instalar, y ningún artefacto distribuido contiene
-código AGPL. Desde `v0.2.0` el paquete incluye el núcleo propio `megadrive`,
+código AGPL. Los candidatos de la línea 0.2 incluyen el núcleo propio `megadrive`,
 compilado con Moira (MIT), el Z80 de floooh/chips (Zlib) e ymfm (BSD-3-Clause),
 cuyas licencias viajan en `share/tessera/licenses/`.
 

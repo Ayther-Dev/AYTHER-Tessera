@@ -56,10 +56,17 @@ Arguments arguments(int argc, wchar_t **argv) {
     result.command = "backend list";
     return result;
   }
+  if (result.command == "config") {
+    ensure(argc >= 3 && std::wstring_view(argv[2]) == L"build",
+           TESSERA_INVALID_ARGUMENT,
+           "Uso: tessera config build --backend ID --out ARCHIVO "
+           "[--initial-memory ARCHIVO].");
+    result.command = "config build";
+  }
   ensure(result.command == "detect" || result.command == "demo" ||
-             result.command == "replay",
+             result.command == "replay" || result.command == "config build",
          TESSERA_INVALID_ARGUMENT, "El comando no es válido.");
-  int next = 2;
+  int next = result.command == "config build" ? 3 : 2;
   if (result.command == "detect") {
     ensure(argc >= 3, TESSERA_INVALID_ARGUMENT,
            "Falta el archivo que se desea detectar.");
@@ -71,8 +78,9 @@ Arguments arguments(int argc, wchar_t **argv) {
         next < argc && key.starts_with("--") && !result.options.contains(key),
         TESSERA_INVALID_ARGUMENT, "La opción está repetida o no tiene valor.");
     const bool supported =
-        result.command == "detect"
-            ? key == "--system"
+        result.command == "detect" ? key == "--system"
+        : result.command == "config build"
+            ? key == "--backend" || key == "--out" || key == "--initial-memory"
             : key == "--backend" || key == "--frames" || key == "--observer" ||
                   key == "--report" ||
                   (result.command == "demo"
@@ -113,6 +121,13 @@ Arguments arguments(int argc, wchar_t **argv) {
            TESSERA_INVALID_ARGUMENT,
            "El sistema explícito admitido es mega-drive.");
     result.system_override = TESSERA_SYSTEM_MEGA_DRIVE;
+  }
+  if (result.command == "config build") {
+    ensure(result.options.contains("--backend") &&
+               result.options.contains("--out"),
+           TESSERA_INVALID_ARGUMENT,
+           "Uso: tessera config build --backend ID --out ARCHIVO "
+           "[--initial-memory ARCHIVO].");
   }
   if (result.command == "demo") {
     ensure(result.backend == "synthetic.minimal" ||
@@ -413,6 +428,45 @@ void detect(const Arguments &args, Json &report) {
   require_ok(status, context);
 }
 
+Bytes default_memory_for(std::string_view id) {
+  if (id == "megadrive" || id == "clownmdemu")
+    return Bytes(65536, 0);
+  if (id == "synthetic.minimal" || id == "synthetic.complete")
+    return demo_memory();
+  return {};
+}
+
+void config_build(const Arguments &args, Json &report) {
+  Bytes memory;
+  std::string memory_source = "default";
+  if (args.options.contains("--initial-memory")) {
+    const std::filesystem::path mem_path{args.options.at("--initial-memory")};
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(mem_path, ec))
+      fail(TESSERA_IO_OTHER, TESSERA_PHASE_READ,
+           "El archivo de memoria inicial no existe o no es regular.");
+    const auto size = std::filesystem::file_size(mem_path, ec);
+    if (ec || size > file_limit)
+      fail(TESSERA_IO_OTHER, TESSERA_PHASE_READ,
+           "La memoria inicial supera el límite permitido.");
+    memory = read_file(mem_path);
+    memory_source = "file";
+  } else {
+    memory = default_memory_for(args.backend);
+  }
+  const auto config = build_config(args.backend, memory);
+  const std::filesystem::path out_path{args.options.at("--out")};
+  write_file_atomic(out_path, config);
+  const auto backend = find_backend(args.backend);
+  report["backend"] = args.backend;
+  report["build_id"] = hex_bytes(backend.build_id);
+  report["config_bytes"] = config.size();
+  report["config_sha256"] = digest(config);
+  report["memory_bytes"] = memory.size();
+  report["memory_sha256"] = digest(memory);
+  report["memory_source"] = memory_source;
+}
+
 void execute(const Arguments &args, Json &report,
              std::vector<FrameRecord> &records, std::uint64_t &completed,
              Samples &costs) {
@@ -424,7 +478,7 @@ void execute(const Arguments &args, Json &report,
   if (args.command == "demo") {
     content = demo_content(args.backend);
     memory = demo_memory();
-    config = demo_config(backend, memory);
+    config = build_config(args.backend, memory);
     trace = make_demo_trace(content, config, *args.frames, args.scenario);
     if (args.options.contains("--fixture-dir")) {
       const std::filesystem::path directory{args.options.at("--fixture-dir")};
@@ -578,6 +632,8 @@ int wmain(int argc, wchar_t **argv) {
         report["backends"].push_back(backend_json(backend));
     } else if (args.command == "detect")
       detect(args, report);
+    else if (args.command == "config build")
+      config_build(args, report);
     else
       execute(args, report, records, completed, costs);
     publish_frames(report, records, completed, costs);

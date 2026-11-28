@@ -20,7 +20,7 @@ typedef uint64_t tessera_snapshot;
 
 /* Numeric constants do not introduce enum storage into the C ABI. */
 #define TESSERA_ABI_MAJOR UINT16_C(1)
-#define TESSERA_ABI_MINOR UINT16_C(1)
+#define TESSERA_ABI_MINOR UINT16_C(2)
 #define TESSERA_OK INT32_C(0)
 #define TESSERA_END_OF_TRACE INT32_C(1)
 #define TESSERA_INVALID_ARGUMENT (-INT32_C(1))
@@ -242,6 +242,15 @@ typedef struct tessera_session_create_info_v1 {
   uint32_t flags;
 } tessera_session_create_info_v1;
 
+/* ABI 1.2: 48 bytes, natural alignment 8; no packing. Struct version 1.0. */
+typedef struct tessera_session_config_info_v1 {
+  tessera_header_v1 header;                   /* @0  */
+  tessera_bytes_v1 backend_id;                /* @8  */
+  tessera_bytes_v1 initial_persistent_memory; /* @24 */
+  uint32_t flags;                             /* @40, must be 0 */
+  uint32_t reserved;                          /* @44, must be 0 */
+} tessera_session_config_info_v1;
+
 /* ABI 1.0: 160 bytes, natural alignment 8; no packing. */
 typedef struct tessera_session_info_v1 {
   tessera_header_v1 header;
@@ -361,6 +370,17 @@ tessera_status TESSERA_CALL tessera_detect_v1(
     tessera_bytes_v1 content, uint32_t system_override,
     tessera_detection_v1 *out, tessera_candidate_v1 *candidates,
     uint32_t capacity, uint32_t *required, tessera_context_v1 *ctx);
+
+/* Available since ABI 1.2. Builds the canonical session configuration bytes
+   accepted by tessera_session_create_v1 in this concrete build (bound to
+   build_id). Validates structure only (backend_id 1..63 bytes without NUL,
+   memory <= 64 MiB), not backend-specific memory rules:
+   - megadrive, clownmdemu: 65536 zero bytes required by create;
+   - mastersystem, gamegear, sg1000: 0..65536 bytes of initial SRAM;
+   - synthetic.minimal, synthetic.complete: 16 bytes. */
+tessera_status TESSERA_CALL tessera_session_config_build_v1(
+    const tessera_session_config_info_v1 *in, tessera_buffer_v1 out,
+    uint64_t *required, tessera_context_v1 *ctx);
 
 /* Creation copies caller inputs; it never takes ownership of caller buffers.
    The owner serializes session operations. Zero is never a valid handle.

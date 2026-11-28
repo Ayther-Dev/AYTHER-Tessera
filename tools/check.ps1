@@ -1,6 +1,6 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-    [ValidateSet('windows-dev', 'windows-release', 'windows-diagnostics', 'windows-engine-integration', 'windows-runtime-integration', 'windows-clown-reference', 'windows-md-dev')]
+    [ValidateSet('windows-dev', 'windows-dev-sms-off', 'windows-release', 'windows-diagnostics', 'windows-engine-integration', 'windows-runtime-integration', 'windows-clown-reference', 'windows-md-dev')]
     [string]$Preset = 'windows-dev',
     [ValidateSet('All', 'Configure', 'Build', 'Test')]
     [string]$Stage = 'All',
@@ -60,7 +60,8 @@ function Test-Tidy {
     if (-not (Test-Path -LiteralPath $tidy)) { $tidy = (Get-Command clang-tidy.exe -ErrorAction Stop).Source }
     $files = @(git ls-files 'src/*.cpp' 'tools/*.cpp') |
         Where-Object { $_ -notmatch 'clown_state_codec|backend_probe' -and ($Preset -eq 'windows-clown-reference' -or $_ -notmatch 'backends/megadrive') -and (Test-Path -LiteralPath $_) }
-    $db = Join-Path $repoRoot "build/$Preset"
+    $buildName = if ($Preset -eq 'windows-dev-sms-off') { 'windows-dev' } else { $Preset }
+    $db = Join-Path $repoRoot "build/$buildName"
     # Solo los archivos presentes en la base de compilacion del preset.
     $commands = (Get-Content -Raw (Join-Path $db 'compile_commands.json')) -replace '\\', '/'
     $files = @($files | Where-Object { $commands.Contains($_) })

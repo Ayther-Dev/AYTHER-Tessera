@@ -39,11 +39,11 @@ tessera_limits_v1 limits() {
   v.snapshot_bytes = 8 * 1024 * 1024;
   return v;
 }
-std::array<tessera_backend_info_v1, kRegistrationCount> backends() {
-  std::array<tessera_backend_info_v1, kRegistrationCount> values{};
+std::array<tessera_backend_info_v1, kMaxRegistrations> backends() {
+  std::array<tessera_backend_info_v1, kMaxRegistrations> values{};
   const auto registrations = SystemRegistry::registrations();
   const auto hash = build_identity();
-  for (std::size_t i = 0; i < values.size(); ++i) {
+  for (std::size_t i = 0; i < registrations.size(); ++i) {
     auto &v = values[i];
     v = initialized<tessera_backend_info_v1>();
     v.kind = registrations[i].kind;
@@ -133,11 +133,11 @@ tessera_status TESSERA_CALL tessera_api_query_v1(std::uint16_t major,
                                                  tessera_context_v1 *ctx) {
   return invoke(ctx, TESSERA_PHASE_VALIDATE, [&](Call &c) {
     c.object(out);
-    require(major == 1 && minor <= 1, TESSERA_ABI_INCOMPATIBLE);
+    require(major == 1 && minor <= 2, TESSERA_ABI_INCOMPATIBLE);
     c.start();
     auto v = initialized<tessera_api_info_v1>();
     v.major = 1;
-    v.minor = 1;
+    v.minor = 2;
     v.capabilities = complete_caps;
     v.pointer_bytes = 8;
     v.max_alignment = 8;
@@ -181,8 +181,9 @@ tessera_status TESSERA_CALL tessera_backends_enumerate_v1(
     std::uint32_t *required, tessera_context_v1 *ctx) {
   return invoke(ctx, TESSERA_PHASE_READ, [&](Call &c) {
     c.object(required);
-    constexpr auto count = static_cast<std::uint32_t>(kRegistrationCount);
-    std::array<tessera_backend_info_v1 *, kRegistrationCount> slots{};
+    const auto registrations = SystemRegistry::registrations();
+    const auto count = static_cast<std::uint32_t>(registrations.size());
+    std::array<tessera_backend_info_v1 *, kMaxRegistrations> slots{};
     auto cursor = reinterpret_cast<std::uintptr_t>(out);
     for (std::uint32_t i = 0; i < std::min(capacity, count); ++i) {
       auto *slot = reinterpret_cast<tessera_backend_info_v1 *>(cursor);
@@ -198,7 +199,7 @@ tessera_status TESSERA_CALL tessera_backends_enumerate_v1(
     // Validate every prefix before publishing the first array element.
     c.start();
     const auto values = backends();
-    for (std::size_t i = 0; i < values.size(); ++i)
+    for (std::size_t i = 0; i < registrations.size(); ++i)
       publish(slots[i], values[i]);
     *required = count;
     return TESSERA_OK;
@@ -224,6 +225,31 @@ tessera_status TESSERA_CALL tessera_detect_v1(
     publish(out, result.info);
     std::copy(result.candidates.begin(), result.candidates.end(), candidates);
     return result.status;
+  });
+}
+tessera_status TESSERA_CALL tessera_session_config_build_v1(
+    const tessera_session_config_info_v1 *in, tessera_buffer_v1 out,
+    std::uint64_t *required, tessera_context_v1 *ctx) {
+  return invoke(ctx, TESSERA_PHASE_VALIDATE, [&](Call &c) {
+    c.object(in);
+    c.object(required);
+    c.input(in->backend_id, 63);
+    c.input(in->initial_persistent_memory);
+    c.output(out);
+    require(in->flags == 0 && in->reserved == 0);
+    const std::string_view id(
+        reinterpret_cast<const char *>(in->backend_id.data),
+        static_cast<std::size_t>(in->backend_id.bytes));
+    require(!id.empty() && id.size() <= 63 &&
+            id.find('\0') == std::string_view::npos);
+    require(SystemRegistry::find(id) != nullptr,
+            TESSERA_IMPLEMENTATION_UNAVAILABLE, TESSERA_PHASE_VALIDATE);
+    c.start();
+    const wire::View memory{
+        in->initial_persistent_memory.data,
+        static_cast<std::size_t>(in->initial_persistent_memory.bytes)};
+    const auto config = wire::configuration(id, build_identity(), memory);
+    return copy_bytes(config, out, required);
   });
 }
 tessera_status TESSERA_CALL

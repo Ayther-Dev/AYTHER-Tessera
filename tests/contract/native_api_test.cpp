@@ -201,7 +201,7 @@ ABI_OFFSET(tessera_snapshot_region_v1, bank, 56);
 ABI_OFFSET(tessera_snapshot_region_v1, flags, 60);
 
 static_assert(TESSERA_ABI_MAJOR == 1);
-static_assert(TESSERA_ABI_MINOR == 1);
+static_assert(TESSERA_ABI_MINOR == 2);
 static_assert(TESSERA_OK == 0);
 static_assert(TESSERA_END_OF_TRACE == 1);
 static_assert(TESSERA_INVALID_ARGUMENT == -1);
@@ -419,8 +419,7 @@ namespace {
 
 template <class T> T initialized() {
   T value{};
-  value.header = {static_cast<std::uint32_t>(sizeof(T)), TESSERA_ABI_MAJOR,
-                  TESSERA_ABI_MINOR};
+  value.header = {static_cast<std::uint32_t>(sizeof(T)), TESSERA_ABI_MAJOR, 0};
   return value;
 }
 template <class T> auto object_bytes(const T &value) {
@@ -521,7 +520,7 @@ TEST_CASE("ABI 1.0 negotiates from both C and C++ translation units") {
   CHECK(context.os_domain == TESSERA_OS_NONE);
   CHECK(context.cancel_reason == TESSERA_CANCEL_NONE);
   CHECK(api.major == 1);
-  CHECK(api.minor == 1);
+  CHECK(api.minor == 2);
   CHECK(api.pointer_bytes == 8);
   CHECK(api.max_alignment == 8);
   CHECK(api.reserved == 0);
@@ -530,12 +529,18 @@ TEST_CASE("ABI 1.0 negotiates from both C and C++ translation units") {
   auto cpp = initialized<tessera_api_info_v1>();
   REQUIRE(tessera_api_query_v1(1, 0, &cpp, &context) == TESSERA_OK);
   CHECK(cpp.capabilities == api.capabilities);
+  for (const auto minor : std::array<std::uint16_t, 3>{0, 1, 2}) {
+    auto ver_info = initialized<tessera_api_info_v1>();
+    REQUIRE(tessera_api_query_v1(1, minor, &ver_info, &context) == TESSERA_OK);
+    CHECK(ver_info.major == 1);
+    CHECK(ver_info.minor == 2);
+  }
 }
 
 TEST_CASE("ABI rejects incompatible versions and insufficient prefixes without "
           "partial output") {
   for (const auto version :
-       std::array<std::array<std::uint16_t, 2>, 3>{{{0, 0}, {2, 0}, {1, 2}}}) {
+       std::array<std::array<std::uint16_t, 2>, 3>{{{0, 0}, {2, 0}, {1, 3}}}) {
     auto api = initialized<tessera_api_info_v1>();
     api.capabilities = UINT64_C(0x123456789);
     const auto before = object_bytes(api);
@@ -661,11 +666,15 @@ TEST_CASE("Extended structures reject aliases in foreign tails before writing "
 #ifndef TESSERA_MEGADRIVE
 #define TESSERA_MEGADRIVE 0
 #endif
+#ifndef TESSERA_SMS
+#define TESSERA_SMS 0
+#endif
 // The distributed core registers only the two synthetic test backends. The
 // ClownMDEmu reference backend (AGPL-3.0) exists only in the local reference
 // build (TESSERA_BUILD_CLOWN_REFERENCE) and is listed first when present.
-constexpr std::uint32_t kBackendCount =
-    2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) + (TESSERA_MEGADRIVE ? 4 : 0);
+constexpr std::uint32_t kBackendCount = 2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) +
+                                        (TESSERA_MEGADRIVE ? 1 : 0) +
+                                        (TESSERA_SMS ? 3 : 0);
 constexpr std::uint32_t kFirstSynthetic = kBackendCount - 2;
 
 TEST_CASE("Extended backend arrays honor each declared stride and preserve "
@@ -687,15 +696,16 @@ TEST_CASE("Extended backend arrays honor each declared stride and preserve "
   CHECK(required == kBackendCount);
   // TP-112.1: the native cores are listed first (Mega Drive, then the Phase 6
   // systems); the reference backend after them.
-  if constexpr (TESSERA_MEGADRIVE != 0) {
+  if constexpr (TESSERA_MEGADRIVE != 0)
     CHECK(fixed_id(values[0].prefix.id) == "megadrive");
+  if constexpr (TESSERA_SMS != 0) {
     CHECK(fixed_id(values[1].prefix.id) == "mastersystem");
     CHECK(fixed_id(values[2].prefix.id) == "gamegear");
     CHECK(fixed_id(values[3].prefix.id) == "sg1000");
   }
   if constexpr (TESSERA_CLOWN_REFERENCE != 0)
-    CHECK(fixed_id(values[TESSERA_MEGADRIVE != 0 ? 4 : 0].prefix.id) ==
-          "clownmdemu");
+    CHECK(fixed_id(values[(TESSERA_MEGADRIVE ? 1 : 0) + (TESSERA_SMS ? 3 : 0)]
+                       .prefix.id) == "clownmdemu");
   CHECK(fixed_id(values[kFirstSynthetic].prefix.id) == "synthetic.minimal");
   CHECK(fixed_id(values[kFirstSynthetic + 1].prefix.id) ==
         "synthetic.complete");
@@ -756,8 +766,9 @@ TEST_CASE("Backend enumeration is all-or-nothing and copies test identities "
   if constexpr (TESSERA_CLOWN_REFERENCE != 0)
     expected.insert("clownmdemu");
   // TP-101.1: the native core is listed only when built with the option.
-  if constexpr (TESSERA_MEGADRIVE != 0) {
+  if constexpr (TESSERA_MEGADRIVE != 0)
     expected.insert("megadrive");
+  if constexpr (TESSERA_SMS != 0) {
     expected.insert("mastersystem");
     expected.insert("gamegear");
     expected.insert("sg1000");
