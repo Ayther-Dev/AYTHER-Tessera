@@ -133,11 +133,11 @@ tessera_status TESSERA_CALL tessera_api_query_v1(std::uint16_t major,
                                                  tessera_context_v1 *ctx) {
   return invoke(ctx, TESSERA_PHASE_VALIDATE, [&](Call &c) {
     c.object(out);
-    require(major == 1 && minor <= 1, TESSERA_ABI_INCOMPATIBLE);
+    require(major == 1 && minor <= 2, TESSERA_ABI_INCOMPATIBLE);
     c.start();
     auto v = initialized<tessera_api_info_v1>();
     v.major = 1;
-    v.minor = 1;
+    v.minor = 2;
     v.capabilities = complete_caps;
     v.pointer_bytes = 8;
     v.max_alignment = 8;
@@ -225,6 +225,31 @@ tessera_status TESSERA_CALL tessera_detect_v1(
     publish(out, result.info);
     std::copy(result.candidates.begin(), result.candidates.end(), candidates);
     return result.status;
+  });
+}
+tessera_status TESSERA_CALL tessera_session_config_build_v1(
+    const tessera_session_config_info_v1 *in, tessera_buffer_v1 out,
+    std::uint64_t *required, tessera_context_v1 *ctx) {
+  return invoke(ctx, TESSERA_PHASE_VALIDATE, [&](Call &c) {
+    c.object(in);
+    c.object(required);
+    c.input(in->backend_id, 63);
+    c.input(in->initial_persistent_memory);
+    c.output(out);
+    require(in->flags == 0 && in->reserved == 0);
+    const std::string_view id(
+        reinterpret_cast<const char *>(in->backend_id.data),
+        static_cast<std::size_t>(in->backend_id.bytes));
+    require(!id.empty() && id.size() <= 63 &&
+            id.find('\0') == std::string_view::npos);
+    require(SystemRegistry::find(id) != nullptr,
+            TESSERA_IMPLEMENTATION_UNAVAILABLE, TESSERA_PHASE_VALIDATE);
+    c.start();
+    const wire::View memory{
+        in->initial_persistent_memory.data,
+        static_cast<std::size_t>(in->initial_persistent_memory.bytes)};
+    const auto config = wire::configuration(id, build_identity(), memory);
+    return copy_bytes(config, out, required);
   });
 }
 tessera_status TESSERA_CALL

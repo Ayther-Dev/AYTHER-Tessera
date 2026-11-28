@@ -201,7 +201,7 @@ ABI_OFFSET(tessera_snapshot_region_v1, bank, 56);
 ABI_OFFSET(tessera_snapshot_region_v1, flags, 60);
 
 static_assert(TESSERA_ABI_MAJOR == 1);
-static_assert(TESSERA_ABI_MINOR == 1);
+static_assert(TESSERA_ABI_MINOR == 2);
 static_assert(TESSERA_OK == 0);
 static_assert(TESSERA_END_OF_TRACE == 1);
 static_assert(TESSERA_INVALID_ARGUMENT == -1);
@@ -419,8 +419,7 @@ namespace {
 
 template <class T> T initialized() {
   T value{};
-  value.header = {static_cast<std::uint32_t>(sizeof(T)), TESSERA_ABI_MAJOR,
-                  TESSERA_ABI_MINOR};
+  value.header = {static_cast<std::uint32_t>(sizeof(T)), TESSERA_ABI_MAJOR, 0};
   return value;
 }
 template <class T> auto object_bytes(const T &value) {
@@ -521,7 +520,7 @@ TEST_CASE("ABI 1.0 negotiates from both C and C++ translation units") {
   CHECK(context.os_domain == TESSERA_OS_NONE);
   CHECK(context.cancel_reason == TESSERA_CANCEL_NONE);
   CHECK(api.major == 1);
-  CHECK(api.minor == 1);
+  CHECK(api.minor == 2);
   CHECK(api.pointer_bytes == 8);
   CHECK(api.max_alignment == 8);
   CHECK(api.reserved == 0);
@@ -530,12 +529,18 @@ TEST_CASE("ABI 1.0 negotiates from both C and C++ translation units") {
   auto cpp = initialized<tessera_api_info_v1>();
   REQUIRE(tessera_api_query_v1(1, 0, &cpp, &context) == TESSERA_OK);
   CHECK(cpp.capabilities == api.capabilities);
+  for (const auto minor : std::array<std::uint16_t, 3>{0, 1, 2}) {
+    auto ver_info = initialized<tessera_api_info_v1>();
+    REQUIRE(tessera_api_query_v1(1, minor, &ver_info, &context) == TESSERA_OK);
+    CHECK(ver_info.major == 1);
+    CHECK(ver_info.minor == 2);
+  }
 }
 
 TEST_CASE("ABI rejects incompatible versions and insufficient prefixes without "
           "partial output") {
   for (const auto version :
-       std::array<std::array<std::uint16_t, 2>, 3>{{{0, 0}, {2, 0}, {1, 2}}}) {
+       std::array<std::array<std::uint16_t, 2>, 3>{{{0, 0}, {2, 0}, {1, 3}}}) {
     auto api = initialized<tessera_api_info_v1>();
     api.capabilities = UINT64_C(0x123456789);
     const auto before = object_bytes(api);

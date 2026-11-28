@@ -42,6 +42,12 @@ std::span<const SystemRegistration> SystemRegistry::registrations() {
        make_synthetic_backend}}};
   return entries;
 }
+const SystemRegistration *SystemRegistry::find(std::string_view id) {
+  for (const auto &entry : registrations())
+    if (entry.id == id)
+      return &entry;
+  return nullptr;
+}
 std::unique_ptr<IEmulatedSystem> SystemRegistry::create(std::string_view id,
                                                         wire::View content,
                                                         wire::View memory) {
@@ -61,18 +67,17 @@ std::string SystemRegistry::resolve(std::string_view requested,
                                     wire::View content,
                                     std::uint32_t system_override) {
   require(system_override <= TESSERA_SYSTEM_SG1000);
-  for (const auto &entry : registrations())
-    if (entry.id == requested) {
-      require(system_override == entry.system, TESSERA_INVALID_CONTENT);
-      if (entry.kind == TESSERA_BACKEND_PRODUCT) {
-        const auto detection = SystemDetector::detect(content, system_override);
-        require(detection.status == TESSERA_OK &&
-                    detection.info.system == entry.system,
-                detection.status == TESSERA_OK ? TESSERA_INVALID_CONTENT
-                                               : detection.status);
-      }
-      return std::string(entry.id);
+  if (const auto *entry = find(requested)) {
+    require(system_override == entry->system, TESSERA_INVALID_CONTENT);
+    if (entry->kind == TESSERA_BACKEND_PRODUCT) {
+      const auto detection = SystemDetector::detect(content, system_override);
+      require(detection.status == TESSERA_OK &&
+                  detection.info.system == entry->system,
+              detection.status == TESSERA_OK ? TESSERA_INVALID_CONTENT
+                                             : detection.status);
     }
+    return std::string(entry->id);
+  }
   if (requested.empty()) {
     const auto detection = SystemDetector::detect(content, system_override);
     require(detection.status == TESSERA_OK, detection.status);

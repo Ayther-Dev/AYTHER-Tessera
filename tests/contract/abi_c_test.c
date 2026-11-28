@@ -104,6 +104,13 @@ ABI_OFFSET(tessera_session_create_info_v1, initial_persistent_memory, 56);
 ABI_OFFSET(tessera_session_create_info_v1, system_override, 72);
 ABI_OFFSET(tessera_session_create_info_v1, flags, 76);
 
+ABI_TYPE(tessera_session_config_info_v1, 48, 8);
+ABI_OFFSET(tessera_session_config_info_v1, header, 0);
+ABI_OFFSET(tessera_session_config_info_v1, backend_id, 8);
+ABI_OFFSET(tessera_session_config_info_v1, initial_persistent_memory, 24);
+ABI_OFFSET(tessera_session_config_info_v1, flags, 40);
+ABI_OFFSET(tessera_session_config_info_v1, reserved, 44);
+
 ABI_TYPE(tessera_session_info_v1, 160, 8);
 ABI_OFFSET(tessera_session_info_v1, header, 0);
 ABI_OFFSET(tessera_session_info_v1, frame_id, 8);
@@ -188,8 +195,8 @@ ABI_OFFSET(tessera_snapshot_region_v1, flags, 60);
 
 _Static_assert(TESSERA_ABI_MAJOR == 1,
                "TESSERA_ABI_MAJOR has its ABI 1.0 value.");
-_Static_assert(TESSERA_ABI_MINOR == 1,
-               "TESSERA_ABI_MINOR has its ABI 1.1 value.");
+_Static_assert(TESSERA_ABI_MINOR == 2,
+               "TESSERA_ABI_MINOR has its ABI 1.2 value.");
 _Static_assert(TESSERA_OK == 0, "TESSERA_OK has its ABI 1.0 value.");
 _Static_assert(TESSERA_END_OF_TRACE == 1,
                "TESSERA_END_OF_TRACE has its ABI 1.0 value.");

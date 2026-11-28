@@ -25,6 +25,7 @@ struct SystemRegistration {
 class SystemRegistry {
 public:
   [[nodiscard]] static std::span<const SystemRegistration> registrations();
+  [[nodiscard]] static const SystemRegistration *find(std::string_view id);
   [[nodiscard]] static std::unique_ptr<IEmulatedSystem>
   create(std::string_view id, wire::View content, wire::View memory);
   [[nodiscard]] static bool initial_reset_fault(std::string_view id,

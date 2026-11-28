@@ -12,7 +12,7 @@ namespace {
 
 template <class T> T initialized() {
   T value{};
-  value.header = {sizeof(T), TESSERA_ABI_MAJOR, TESSERA_ABI_MINOR};
+  value.header = {sizeof(T), TESSERA_ABI_MAJOR, 0};
   return value;
 }
 
@@ -66,4 +66,19 @@ TEST_CASE("T-OFF-3: TMR SEGA ROM detects MASTER_SYSTEM and auto-create returns "
   CHECK(tessera_session_create_v1(&info, &session, &context) ==
         TESSERA_IMPLEMENTATION_UNAVAILABLE);
   CHECK(session == 0);
+}
+
+TEST_CASE(
+    "T-OFF-2: helper with mastersystem returns IMPLEMENTATION_UNAVAILABLE") {
+  const std::string id = "mastersystem";
+  auto info = initialized<tessera_session_config_info_v1>();
+  info.backend_id = {reinterpret_cast<const std::uint8_t *>(id.data()),
+                     id.size()};
+  auto context = initialized<tessera_context_v1>();
+  std::uint64_t required = 0;
+  CHECK(tessera_session_config_build_v1(&info, {nullptr, 0}, &required,
+                                        &context) ==
+        TESSERA_IMPLEMENTATION_UNAVAILABLE);
+  CHECK(context.phase == TESSERA_PHASE_VALIDATE);
+  CHECK(required == 0);
 }
