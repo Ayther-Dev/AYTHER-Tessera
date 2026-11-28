@@ -661,11 +661,15 @@ TEST_CASE("Extended structures reject aliases in foreign tails before writing "
 #ifndef TESSERA_MEGADRIVE
 #define TESSERA_MEGADRIVE 0
 #endif
+#ifndef TESSERA_SMS
+#define TESSERA_SMS 0
+#endif
 // The distributed core registers only the two synthetic test backends. The
 // ClownMDEmu reference backend (AGPL-3.0) exists only in the local reference
 // build (TESSERA_BUILD_CLOWN_REFERENCE) and is listed first when present.
-constexpr std::uint32_t kBackendCount =
-    2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) + (TESSERA_MEGADRIVE ? 4 : 0);
+constexpr std::uint32_t kBackendCount = 2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) +
+                                        (TESSERA_MEGADRIVE ? 1 : 0) +
+                                        (TESSERA_SMS ? 3 : 0);
 constexpr std::uint32_t kFirstSynthetic = kBackendCount - 2;
 
 TEST_CASE("Extended backend arrays honor each declared stride and preserve "
@@ -687,15 +691,16 @@ TEST_CASE("Extended backend arrays honor each declared stride and preserve "
   CHECK(required == kBackendCount);
   // TP-112.1: the native cores are listed first (Mega Drive, then the Phase 6
   // systems); the reference backend after them.
-  if constexpr (TESSERA_MEGADRIVE != 0) {
+  if constexpr (TESSERA_MEGADRIVE != 0)
     CHECK(fixed_id(values[0].prefix.id) == "megadrive");
+  if constexpr (TESSERA_SMS != 0) {
     CHECK(fixed_id(values[1].prefix.id) == "mastersystem");
     CHECK(fixed_id(values[2].prefix.id) == "gamegear");
     CHECK(fixed_id(values[3].prefix.id) == "sg1000");
   }
   if constexpr (TESSERA_CLOWN_REFERENCE != 0)
-    CHECK(fixed_id(values[TESSERA_MEGADRIVE != 0 ? 4 : 0].prefix.id) ==
-          "clownmdemu");
+    CHECK(fixed_id(values[(TESSERA_MEGADRIVE ? 1 : 0) + (TESSERA_SMS ? 3 : 0)]
+                       .prefix.id) == "clownmdemu");
   CHECK(fixed_id(values[kFirstSynthetic].prefix.id) == "synthetic.minimal");
   CHECK(fixed_id(values[kFirstSynthetic + 1].prefix.id) ==
         "synthetic.complete");
@@ -756,8 +761,9 @@ TEST_CASE("Backend enumeration is all-or-nothing and copies test identities "
   if constexpr (TESSERA_CLOWN_REFERENCE != 0)
     expected.insert("clownmdemu");
   // TP-101.1: the native core is listed only when built with the option.
-  if constexpr (TESSERA_MEGADRIVE != 0) {
+  if constexpr (TESSERA_MEGADRIVE != 0)
     expected.insert("megadrive");
+  if constexpr (TESSERA_SMS != 0) {
     expected.insert("mastersystem");
     expected.insert("gamegear");
     expected.insert("sg1000");

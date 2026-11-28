@@ -39,11 +39,11 @@ tessera_limits_v1 limits() {
   v.snapshot_bytes = 8 * 1024 * 1024;
   return v;
 }
-std::array<tessera_backend_info_v1, kRegistrationCount> backends() {
-  std::array<tessera_backend_info_v1, kRegistrationCount> values{};
+std::array<tessera_backend_info_v1, kMaxRegistrations> backends() {
+  std::array<tessera_backend_info_v1, kMaxRegistrations> values{};
   const auto registrations = SystemRegistry::registrations();
   const auto hash = build_identity();
-  for (std::size_t i = 0; i < values.size(); ++i) {
+  for (std::size_t i = 0; i < registrations.size(); ++i) {
     auto &v = values[i];
     v = initialized<tessera_backend_info_v1>();
     v.kind = registrations[i].kind;
@@ -181,8 +181,9 @@ tessera_status TESSERA_CALL tessera_backends_enumerate_v1(
     std::uint32_t *required, tessera_context_v1 *ctx) {
   return invoke(ctx, TESSERA_PHASE_READ, [&](Call &c) {
     c.object(required);
-    constexpr auto count = static_cast<std::uint32_t>(kRegistrationCount);
-    std::array<tessera_backend_info_v1 *, kRegistrationCount> slots{};
+    const auto registrations = SystemRegistry::registrations();
+    const auto count = static_cast<std::uint32_t>(registrations.size());
+    std::array<tessera_backend_info_v1 *, kMaxRegistrations> slots{};
     auto cursor = reinterpret_cast<std::uintptr_t>(out);
     for (std::uint32_t i = 0; i < std::min(capacity, count); ++i) {
       auto *slot = reinterpret_cast<tessera_backend_info_v1 *>(cursor);
@@ -198,7 +199,7 @@ tessera_status TESSERA_CALL tessera_backends_enumerate_v1(
     // Validate every prefix before publishing the first array element.
     c.start();
     const auto values = backends();
-    for (std::size_t i = 0; i < values.size(); ++i)
+    for (std::size_t i = 0; i < registrations.size(); ++i)
       publish(slots[i], values[i]);
     *required = count;
     return TESSERA_OK;

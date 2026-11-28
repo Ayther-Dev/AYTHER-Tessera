@@ -19,7 +19,17 @@
         "TESSERA_ENABLE_DIAGNOSTICS": "OFF",
         "TESSERA_ENGINE_INTEGRATION": "OFF",
         "TESSERA_RUNTIME_INTEGRATION": "OFF",
-        "TESSERA_BUILD_BACKEND_PROBES": "OFF"
+        "TESSERA_BUILD_BACKEND_PROBES": "OFF",
+        "TESSERA_BUILD_SMS": "ON"
+      }
+    },
+    {
+      "name": "windows-dev-sms-off",
+      "displayName": "Windows x64 development (SMS OFF, incremental over windows-dev)",
+      "inherits": "windows-dev",
+      "binaryDir": "${sourceDir}/build/windows-dev",
+      "cacheVariables": {
+        "TESSERA_BUILD_SMS": "OFF"
       }
     },
     {
@@ -27,7 +37,8 @@
       "displayName": "Windows x64 release",
       "inherits": "windows-dev",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "TESSERA_BUILD_SMS": "OFF"
       }
     },
     {
@@ -61,7 +72,8 @@
       "displayName": "ClownMDEmu reference backend (AGPL-3.0, local only, never installed)",
       "inherits": "windows-dev",
       "cacheVariables": {
-        "TESSERA_BUILD_CLOWN_REFERENCE": "ON"
+        "TESSERA_BUILD_CLOWN_REFERENCE": "ON",
+        "TESSERA_BUILD_SMS": "ON"
       }
     },
     {
@@ -75,6 +87,7 @@
         "BUILD_TESTING": "ON",
         "TESSERA_PORTABLE_TOOLCHAIN": "ON",
         "TESSERA_BUILD_MEGADRIVE": "ON",
+        "TESSERA_BUILD_SMS": "ON",
         "TESSERA_ENABLE_DIAGNOSTICS": "OFF",
         "TESSERA_ENGINE_INTEGRATION": "OFF",
         "TESSERA_RUNTIME_INTEGRATION": "OFF",
@@ -87,7 +100,8 @@
       "inherits": "windows-dev",
       "cacheVariables": {
         "TESSERA_BUILD_DIFFBENCH": "ON",
-        "TESSERA_BUILD_MEGADRIVE": "ON"
+        "TESSERA_BUILD_MEGADRIVE": "ON",
+        "TESSERA_BUILD_SMS": "ON"
       }
     },
     {
@@ -106,6 +120,11 @@
     {
       "name": "windows-dev",
       "configurePreset": "windows-dev",
+      "jobs": 2
+    },
+    {
+      "name": "windows-dev-sms-off",
+      "configurePreset": "windows-dev-sms-off",
       "jobs": 2
     },
     {
@@ -148,6 +167,18 @@
     {
       "name": "windows-dev",
       "configurePreset": "windows-dev",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "jobs": 2,
+        "noTestsAction": "error",
+        "timeout": 60
+      }
+    },
+    {
+      "name": "windows-dev-sms-off",
+      "configurePreset": "windows-dev-sms-off",
       "output": {
         "outputOnFailure": true
       },
