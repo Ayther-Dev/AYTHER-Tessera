@@ -340,9 +340,7 @@ set_tests_properties(package.installed_consumer PROPERTIES
     LABELS "package;integration;phase2" TIMEOUT 180 RUN_SERIAL TRUE)
 endif()
 
-# Mega Drive tests need the ClownMDEmu reference backend (AGPL-3.0), which is
-# built only in the local reference tree and never distributed.
-if(TESSERA_BUILD_CLOWN_REFERENCE)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
 set(TESSERA_GENERATED_FIXTURES "${PROJECT_BINARY_DIR}/fixtures")
 add_executable(tessera_fixture_roms fixtures/graphics-replacement/generate_roms.cpp)
 target_include_directories(tessera_fixture_roms PRIVATE
@@ -358,6 +356,27 @@ add_custom_command(OUTPUT
 add_custom_target(tessera_generate_fixture_roms ALL DEPENDS
     "${TESSERA_GENERATED_FIXTURES}/ayther_synthetic.md"
     "${TESSERA_GENERATED_FIXTURES}/fx03_rom.md")
+endif()
+
+add_executable(tessera_session_config_create_test integration/session_config_create_test.cpp)
+target_include_directories(tessera_session_config_create_test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(tessera_session_config_create_test PRIVATE Tessera::core Tessera::build_options doctest::doctest PicoSHA2::PicoSHA2)
+target_compile_definitions(tessera_session_config_create_test PRIVATE
+    TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>
+    TESSERA_SMS=$<BOOL:$<AND:$<BOOL:${TESSERA_BUILD_MEGADRIVE}>,$<BOOL:${TESSERA_BUILD_SMS}>>>
+    TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>)
+if(TESSERA_BUILD_MEGADRIVE OR TESSERA_BUILD_CLOWN_REFERENCE)
+    add_dependencies(tessera_session_config_create_test tessera_generate_fixture_roms)
+    target_compile_definitions(tessera_session_config_create_test PRIVATE
+        TESSERA_ORIGINAL_ROM="${TESSERA_GENERATED_FIXTURES}/ayther_synthetic.md")
+endif()
+tessera_copy_diagnostic_runtime(tessera_session_config_create_test)
+add_test(NAME integration.session_config_create COMMAND tessera_session_config_create_test)
+set_tests_properties(integration.session_config_create PROPERTIES LABELS "integration;phase1" TIMEOUT 60)
+
+# Mega Drive tests need the ClownMDEmu reference backend (AGPL-3.0), which is
+# built only in the local reference tree and never distributed.
+if(TESSERA_BUILD_CLOWN_REFERENCE)
 
 add_executable(tessera_megadrive_session_test integration/megadrive_session_test.cpp)
 target_include_directories(tessera_megadrive_session_test PRIVATE "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")

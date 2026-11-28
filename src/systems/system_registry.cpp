@@ -70,11 +70,15 @@ std::string SystemRegistry::resolve(std::string_view requested,
   if (const auto *entry = find(requested)) {
     require(system_override == entry->system, TESSERA_INVALID_CONTENT);
     if (entry->kind == TESSERA_BACKEND_PRODUCT) {
-      const auto detection = SystemDetector::detect(content, system_override);
-      require(detection.status == TESSERA_OK &&
-                  detection.info.system == entry->system,
-              detection.status == TESSERA_OK ? TESSERA_INVALID_CONTENT
-                                             : detection.status);
+      if (entry->system == TESSERA_SYSTEM_SG1000) {
+        require(!content.empty(), TESSERA_INVALID_CONTENT);
+      } else {
+        const auto detection = SystemDetector::detect(content, system_override);
+        require(detection.status == TESSERA_OK &&
+                    detection.info.system == entry->system,
+                detection.status == TESSERA_OK ? TESSERA_INVALID_CONTENT
+                                               : detection.status);
+      }
     }
     return std::string(entry->id);
   }
