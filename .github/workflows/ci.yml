@@ -31,15 +31,19 @@ jobs:
             third_party/cache/picosha2-1.0.1
             third_party/cache/doctest-2.5.3
           key: ${{ runner.os }}-headers-${{ hashFiles('cmake/dependencies.lock.json') }}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.tool_cache }}/llvm/22.1.8
+          key: llvm-22.1.8-windows-x64
       - name: Install the pinned LLVM for clang-cl
         run: ./tools/install_pinned_llvm.ps1
       - name: Prepare and verify pinned headers
         run: ./tools/bootstrap-dependencies.ps1 -Download
       - name: Configure, build and test the distributable core (no ClownMDEmu)
         run: |
-          ./tools/check.ps1 -Preset windows-dev -Stage Configure -Jobs 2
-          ./tools/check.ps1 -Preset windows-dev -Stage Build -Jobs 2
-          ctest --test-dir build/windows-dev --output-on-failure -j 2
+          ./tools/check.ps1 -Preset windows-dev -Stage Configure -Jobs 4
+          ./tools/check.ps1 -Preset windows-dev -Stage Build -Jobs 4
+          ctest --test-dir build/windows-dev --output-on-failure -j 4
       # Engine and Runtime acceptance run in their declared environments when implemented.
       # This job builds exactly what is installed and published: no AGPL component.
       # The FX-01 replay, contracts, CLI, and installed consumer run here.
@@ -62,6 +66,10 @@ jobs:
             third_party/cache/picosha2-1.0.1
             third_party/cache/doctest-2.5.3
           key: ${{ runner.os }}-headers-${{ hashFiles('cmake/dependencies.lock.json') }}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.tool_cache }}/llvm/22.1.8
+          key: llvm-22.1.8-windows-x64
       - name: Install the pinned LLVM for clang-cl
         run: ./tools/install_pinned_llvm.ps1
       - name: Prepare and verify pinned headers
@@ -70,9 +78,9 @@ jobs:
         run: ./tools/bootstrap-backends.ps1 -Download -SelectedOnly
       - name: Configure, build and test the reference tree
         run: |
-          ./tools/check.ps1 -Preset windows-clown-reference -Stage Configure -Jobs 2
-          ./tools/check.ps1 -Preset windows-clown-reference -Stage Build -Jobs 2
-          ctest --test-dir build/windows-clown-reference -E '^integration[.]megadrive_replay(_clown)?$' --output-on-failure -j 2
+          ./tools/check.ps1 -Preset windows-clown-reference -Stage Configure -Jobs 4
+          ./tools/check.ps1 -Preset windows-clown-reference -Stage Build -Jobs 4
+          ctest --test-dir build/windows-clown-reference -E '^integration[.]megadrive_replay(_clown)?$' --output-on-failure -j 4
       # This tree links AGPL-3.0 components, cannot be installed and produces no
       # artifact. The long Mega Drive replay matrix runs locally for Gate 3.
 
@@ -94,15 +102,19 @@ jobs:
             third_party/cache/picosha2-1.0.1
             third_party/cache/doctest-2.5.3
           key: ${{ runner.os }}-headers-${{ hashFiles('cmake/dependencies.lock.json') }}
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.tool_cache }}/llvm/22.1.8
+          key: llvm-22.1.8-windows-x64
       - name: Install the pinned LLVM for clang-cl
         run: ./tools/install_pinned_llvm.ps1
       - name: Prepare and verify pinned headers
         run: ./tools/bootstrap-dependencies.ps1 -Download
       - name: Build the differential bench and run its self-tests
         run: |
-          ./tools/check.ps1 -Preset windows-md-dev -Stage Configure -Jobs 2
-          ./tools/check.ps1 -Preset windows-md-dev -Stage Build -Jobs 2
-          ctest --test-dir build/windows-md-dev -R '^(tool|integration\.diffbench)' --output-on-failure -j 2
+          ./tools/check.ps1 -Preset windows-md-dev -Stage Configure -Jobs 4
+          ./tools/check.ps1 -Preset windows-md-dev -Stage Build -Jobs 4
+          ctest --test-dir build/windows-md-dev -R '^(tool|integration\.diffbench)' --output-on-failure -j 4
       # Tests that need gpgx or the corpus are registered only locally (RF-7.3).
 
   linux:
