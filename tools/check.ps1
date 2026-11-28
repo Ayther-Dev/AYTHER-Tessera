@@ -28,11 +28,15 @@ if (-not $env:VCToolsVersion -or [version]$env:VCToolsVersion.TrimEnd('\', '/') 
     throw 'MSVC_V145_REQUIRED: se requieren herramientas MSVC 14.51 o posteriores.'
 }
 $nativeProgramFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
-$compilerPath = Join-Path $nativeProgramFiles 'LLVM/bin/clang-cl.exe'
-if (-not (Test-Path -LiteralPath $compilerPath)) {
-    $compilerCommand = Get-Command clang-cl.exe -ErrorAction SilentlyContinue
-    if (-not $compilerCommand) { $compilerCommand = Get-Command cl.exe -ErrorAction Stop }
+$compilerCommand = Get-Command clang-cl.exe -ErrorAction SilentlyContinue
+if ($compilerCommand) {
     $compilerPath = $compilerCommand.Source
+} else {
+    $compilerPath = Join-Path $nativeProgramFiles 'LLVM/bin/clang-cl.exe'
+    if (-not (Test-Path -LiteralPath $compilerPath)) {
+        $compilerCommand = Get-Command cl.exe -ErrorAction Stop
+        $compilerPath = $compilerCommand.Source
+    }
 }
 $env:PATH = [IO.Path]::GetDirectoryName($compilerPath) + [IO.Path]::PathSeparator + $env:PATH
 foreach ($tool in @('cmake', 'ninja', 'ctest')) { Get-Command $tool -ErrorAction Stop | Out-Null }

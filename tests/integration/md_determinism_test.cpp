@@ -136,8 +136,9 @@ void check_two_processes(const std::string &name, unsigned frames) {
 } // namespace
 
 TEST_CASE("two processes give the same frames on synthetic ROMs") {
-  for (const auto &entry : synthetic())
-    check_two_processes(entry.first, 3000);
+  for (const auto &entry : synthetic()) {
+    SUBCASE(entry.first.c_str()) { check_two_processes(entry.first, 3000); }
+  }
 }
 
 TEST_CASE("two runs in one process agree, and a different input differs") {
@@ -158,6 +159,11 @@ TEST_CASE("commercial ROMs from TESSERA_DETERMINISM_ROMS") {
 
 int main(int argc, char **argv) {
   g_self = argv[0];
+  if (argc == 2 && std::string(argv[1]) == "--list-roms") {
+    for (const auto &entry : synthetic())
+      std::printf("%s\n", entry.first.c_str());
+    return 0;
+  }
   if ((argc == 4 || argc == 5) && std::string(argv[1]) == "--child")
     return child(argv[2], static_cast<unsigned>(std::atoi(argv[3])),
                  argc == 5 && std::string(argv[4]) == "observe");
