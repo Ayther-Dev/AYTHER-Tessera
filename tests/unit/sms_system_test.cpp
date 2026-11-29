@@ -97,6 +97,14 @@ TEST_CASE("YM2413 AUDIO_MUTE (PQ-15) silences selected FM channels") {
   std::int32_t l2 = 0, r2 = 0;
   ym.step_sample(l2, r2);
   CHECK(l2 == 0);
+
+  // PQ-15 full 18-bit mask routing in sms::System:
+  // bits 0..8 (YM2413 FM), bits 9..12 (PSG 0..3), bits 13..17 (YM2413 rhythm)
+  System sys(std::vector<std::uint8_t>(0x8000, 0), ConsoleModel::sms);
+  sys.set_audio_mute(0xFFFFFFFFU);
+  CHECK(sys.audio_mute() == 0x3FFFFU);
+  sys.set_audio_mute((1U << 0) | (1U << 9) | (1U << 13));
+  CHECK(sys.audio_mute() == ((1U << 0) | (1U << 9) | (1U << 13)));
 }
 
 TEST_CASE("SystemDetector recognizes TMR SEGA SMS and Game Gear headers") {
