@@ -3,16 +3,20 @@
 Núcleo abierto de emulación multisistema para ejecución determinista,
 observabilidad estructurada y sustitución gráfica en ejecución.
 
-**Estado al 2026-11-28:** el MVP nativo de Windows x64 y Mega Drive obtuvo
+**Estado al 2026-11-29:** el MVP nativo de Windows x64 y Mega Drive obtuvo
 [aceptación técnica](specs/001-mvp-core/acceptance-report.md) el 2026-10-20.
-Sus fases 0–5 y tareas T001–T036 figuran cerradas; se verificó la cadena de
-paquetes Tessera→Engine→Runtime y un perfil GPU/audio en CI privado. La
-aceptación técnica no equivale a fusionar los PR de aquel corte. Desde entonces
-se incorporaron el núcleo propio de Mega Drive y los backends Master System,
-Game Gear y SG-1000. La línea 0.2 sigue en candidatos `v0.2.0-rc` y no tiene
-versión estable. La [paridad con gpgx](docs/parity-exceptions.md) conserva
-divergencias de identidad de audio; la adopción por defecto en los productos
-corresponde a una puerta posterior de la [hoja de ruta](docs/roadmap.md).
+En la línea `v0.2.0-rc` del núcleo propio, las puertas **G1** (2026-11-09),
+**G2** (2026-11-12) y **G3** (2026-11-16) están **cerradas**, con Tessera
+activado por defecto en instalaciones nuevas de Lab y Play CE. La puerta **G2**
+cerró con dos defectos de identidad de audio diferidos a microtemporización
+post-G2/G3 (*Gunstar Heroes* y *Phantasy Star IV*, corte del stream DAC en
+frontera de frame, registrados en [excepciones de paridad](docs/parity-exceptions.md)),
+y **G3** aceptó la diferencia benigna del frame 315 de *Golden Axe*. La fase 6
+(Master System, Game Gear y SG-1000) está fusionada en el código detrás de
+`TESSERA_BUILD_SMS=OFF` en `windows-release` con la puerta **G6 abierta**
+(`v0.2.0-rc.10` publica ABI 1.2 con `megadrive` y los backends sintéticos). La
+línea 0.2 sigue en candidatos `v0.2.0-rc` y no tiene versión estable; la matriz
+fechada de puertas y productos está en la [hoja de ruta](docs/roadmap.md).
 
 El MVP utilizó ClownMDEmu tras compararlo con ares. Las
 [fases 0](docs/phase-0-results.md), [1](docs/phase-1-results.md),
