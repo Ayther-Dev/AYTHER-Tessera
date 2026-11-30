@@ -93,7 +93,10 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/build_identity.hpp"
     CONTENT "#pragma once\n#define TESSERA_CORE_BUILD_ID \"@build_id@\"\n#define TESSERA_PACKAGE_VERSION \"@PROJECT_VERSION@\"\n" @ONLY)
 
-set(cli_messages_sources cli/messages/catalog.cpp cli/messages/compose.cpp)
+set(cli_messages_sources cli/messages/catalog.cpp cli/messages/compose.cpp cli/messages/language.cpp)
+if(WIN32)
+    list(APPEND cli_messages_sources cli/messages/language_win32.cpp)
+endif()
 add_library(tessera_cli_messages STATIC ${cli_messages_sources})
 target_include_directories(tessera_cli_messages PUBLIC
     "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"

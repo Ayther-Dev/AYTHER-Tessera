@@ -381,6 +381,12 @@ tessera_copy_diagnostic_runtime(tessera_cli_alloc_test)
 add_test(NAME unit.cli_alloc COMMAND tessera_cli_alloc_test)
 set_tests_properties(unit.cli_alloc PROPERTIES LABELS "unit;cli_messages" TIMEOUT 30)
 
+add_executable(tessera_cli_language_test unit/cli_language_test.cpp)
+target_link_libraries(tessera_cli_language_test PRIVATE tessera_cli_messages Tessera::build_options doctest::doctest)
+tessera_copy_diagnostic_runtime(tessera_cli_language_test)
+add_test(NAME unit.cli_language COMMAND tessera_cli_language_test)
+set_tests_properties(unit.cli_language PROPERTIES LABELS "unit;cli" TIMEOUT 30)
+
 if(WIN32) # the CLI and the process-spawning tests are Windows-only for now
 add_executable(tessera_cli_test integration/cli_test.cpp)
 target_link_libraries(tessera_cli_test PRIVATE Tessera::build_options doctest::doctest nlohmann_json::nlohmann_json)
