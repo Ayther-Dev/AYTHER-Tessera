@@ -93,6 +93,16 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/build_identity.hpp"
     CONTENT "#pragma once\n#define TESSERA_CORE_BUILD_ID \"@build_id@\"\n#define TESSERA_PACKAGE_VERSION \"@PROJECT_VERSION@\"\n" @ONLY)
 
+set(cli_messages_sources cli/messages/catalog.cpp cli/messages/compose.cpp)
+add_library(tessera_cli_messages STATIC ${cli_messages_sources})
+target_include_directories(tessera_cli_messages PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cli>")
+target_link_libraries(tessera_cli_messages PUBLIC "$<BUILD_INTERFACE:Tessera::build_options>")
+if(MSVC)
+    target_compile_options(tessera_cli_messages PRIVATE /utf-8)
+endif()
+
 if(WIN32) # the CLI uses wmain and the Windows console
 add_executable(tessera_cli cli/main.cpp cli/replay_trace.cpp)
 if(TESSERA_ALLOCATION_METRICS)
