@@ -33,16 +33,18 @@ TEST_CASE(
   std::uint32_t required = 0;
   REQUIRE(tessera_backends_enumerate_v1(nullptr, 0, &required, &context) ==
           TESSERA_BUFFER_TOO_SMALL);
-  REQUIRE(required == 3);
+  REQUIRE(required == 5);
 
-  std::array<tessera_backend_info_v1, 3> backends{};
+  std::array<tessera_backend_info_v1, 5> backends{};
   for (auto &backend : backends)
     backend = initialized<tessera_backend_info_v1>();
-  REQUIRE(tessera_backends_enumerate_v1(backends.data(), 3, &required,
+  REQUIRE(tessera_backends_enumerate_v1(backends.data(), 5, &required,
                                         &context) == TESSERA_OK);
   CHECK(std::string(backends[0].id) == "megadrive");
-  CHECK(std::string(backends[1].id) == "synthetic.minimal");
-  CHECK(std::string(backends[2].id) == "synthetic.complete");
+  CHECK(std::string(backends[1].id) == "megacd");
+  CHECK(std::string(backends[2].id) == "pico");
+  CHECK(std::string(backends[3].id) == "synthetic.minimal");
+  CHECK(std::string(backends[4].id) == "synthetic.complete");
 }
 
 TEST_CASE("T-OFF-3: TMR SEGA ROM detects MASTER_SYSTEM and auto-create returns "
