@@ -673,7 +673,7 @@ TEST_CASE("Extended structures reject aliases in foreign tails before writing "
 // ClownMDEmu reference backend (AGPL-3.0) exists only in the local reference
 // build (TESSERA_BUILD_CLOWN_REFERENCE) and is listed first when present.
 constexpr std::uint32_t kBackendCount = 2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) +
-                                        (TESSERA_MEGADRIVE ? 2 : 0) +
+                                        (TESSERA_MEGADRIVE ? 3 : 0) +
                                         (TESSERA_SMS ? 3 : 0);
 constexpr std::uint32_t kFirstSynthetic = kBackendCount - 2;
 
@@ -703,11 +703,14 @@ TEST_CASE("Extended backend arrays honor each declared stride and preserve "
     CHECK(fixed_id(values[2].prefix.id) == "gamegear");
     CHECK(fixed_id(values[3].prefix.id) == "sg1000");
   }
-  if constexpr (TESSERA_MEGADRIVE != 0)
+  if constexpr (TESSERA_MEGADRIVE != 0) {
     CHECK(fixed_id(values[(TESSERA_MEGADRIVE ? 1 : 0) + (TESSERA_SMS ? 3 : 0)]
                        .prefix.id) == "megacd");
-  if constexpr (TESSERA_CLOWN_REFERENCE != 0)
     CHECK(fixed_id(values[(TESSERA_MEGADRIVE ? 2 : 0) + (TESSERA_SMS ? 3 : 0)]
+                       .prefix.id) == "pico");
+  }
+  if constexpr (TESSERA_CLOWN_REFERENCE != 0)
+    CHECK(fixed_id(values[(TESSERA_MEGADRIVE ? 3 : 0) + (TESSERA_SMS ? 3 : 0)]
                        .prefix.id) == "clownmdemu");
   CHECK(fixed_id(values[kFirstSynthetic].prefix.id) == "synthetic.minimal");
   CHECK(fixed_id(values[kFirstSynthetic + 1].prefix.id) ==
@@ -748,13 +751,15 @@ TEST_CASE("Backend enumeration is all-or-nothing and copies test identities "
   for (const auto &backend : backends) {
     const auto id = fixed_id(backend.id);
     const bool product = id == "clownmdemu" || id == "megadrive" ||
-                         id == "megacd" || id == "mastersystem" ||
-                         id == "gamegear" || id == "sg1000";
+                         id == "megacd" || id == "pico" ||
+                         id == "mastersystem" || id == "gamegear" ||
+                         id == "sg1000";
     CHECK(backend.kind ==
           (product ? TESSERA_BACKEND_PRODUCT : TESSERA_BACKEND_TEST));
     const std::uint32_t expected_sys =
         (id == "clownmdemu" || id == "megadrive") ? TESSERA_SYSTEM_MEGA_DRIVE
         : id == "megacd"                          ? TESSERA_SYSTEM_MEGA_CD
+        : id == "pico"                            ? TESSERA_SYSTEM_PICO
         : id == "mastersystem"                    ? TESSERA_SYSTEM_MASTER_SYSTEM
         : id == "gamegear"                        ? TESSERA_SYSTEM_GAME_GEAR
         : id == "sg1000"                          ? TESSERA_SYSTEM_SG1000
@@ -773,6 +778,7 @@ TEST_CASE("Backend enumeration is all-or-nothing and copies test identities "
   if constexpr (TESSERA_MEGADRIVE != 0) {
     expected.insert("megadrive");
     expected.insert("megacd");
+    expected.insert("pico");
   }
   if constexpr (TESSERA_SMS != 0) {
     expected.insert("mastersystem");

@@ -143,9 +143,12 @@ public:
   void attach_lock_on_rom(std::vector<std::uint8_t> locked_rom) {
     bus_.set_locked_rom(std::move(locked_rom));
   }
+  const Pico &pico() const noexcept { return pico_; }
+  Pico &pico() noexcept { return pico_; }
   /// Audio of the last frame run: interleaved S16 stereo at 48 kHz (TP-107.4).
   std::span<const std::int16_t> audio() const noexcept {
-    return mixer_.output();
+    return pico_.present() ? std::span<const std::int16_t>(pico_audio_)
+                           : mixer_.output();
   }
   /// `AUDIO_MUTE` (RF-3.7): 18 bits, FM 0-5, PSG 6-9 (tones 0-2, noise), PCM
   /// 10-17 (none on this console). It acts on the mix only: not in the state,
@@ -377,6 +380,8 @@ private:
   JCart jcart_;
   FlashCart flash_;
   Svp svp_;
+  Pico pico_;
+  std::vector<std::int16_t> pico_audio_;
   UnlicensedMapper unlicensed_;
 };
 

@@ -41,7 +41,7 @@ bool has_tmr_sega(wire::View b, std::size_t &header_at) {
 } // namespace
 Detection SystemDetector::detect(wire::View bytes,
                                  std::uint32_t override_system) {
-  require(override_system <= TESSERA_SYSTEM_MEGA_CD);
+  require(override_system <= TESSERA_SYSTEM_PICO);
   Detection d;
   d.info = api::initialized<tessera_detection_v1>();
   const auto digest = wire::sha(bytes);
@@ -75,8 +75,14 @@ Detection SystemDetector::detect(wire::View bytes,
       malformed = true;
       continue;
     }
-    d.candidates.push_back({TESSERA_SYSTEM_MEGA_DRIVE, offset ? 2U : 1U,
-                            UINT64_C(12) | (offset ? 2U : 1U)});
+    const bool is_pico =
+        payload.size() >= 0x110 &&
+        std::string_view(reinterpret_cast<const char *>(payload.data() + 0x100),
+                         16)
+                .find("SEGA PICO") != std::string_view::npos;
+    d.candidates.push_back(
+        {is_pico ? TESSERA_SYSTEM_PICO : TESSERA_SYSTEM_MEGA_DRIVE,
+         offset ? 2U : 1U, UINT64_C(12) | (offset ? 2U : 1U)});
     if (d.candidates.size() == 1) {
       d.info.evidence_offset = offset;
       d.info.evidence_bytes = payload.size();

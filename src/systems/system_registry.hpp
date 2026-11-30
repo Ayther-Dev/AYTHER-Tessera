@@ -14,7 +14,7 @@ namespace tessera {
 // backends. The ClownMDEmu reference backend (AGPL-3.0) is present only in the
 // local reference build (TESSERA_BUILD_CLOWN_REFERENCE), after megadrive, and
 // is selected only by its id.
-inline constexpr std::size_t kMaxRegistrations = 8;
+inline constexpr std::size_t kMaxRegistrations = 9;
 struct SystemRegistration {
   std::string_view id;
   std::uint32_t kind, system;

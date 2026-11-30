@@ -5,6 +5,7 @@
 #pragma once
 #include "md/machine.hpp"
 #include "md/special_cart.hpp"
+#include "md/pico.hpp"
 #include "md/sram.hpp"
 #include "md/state_io.hpp"
 #include "md/svp.hpp"
@@ -82,6 +83,7 @@ public:
   void attach_jcart(JCart *jcart) noexcept { jcart_ = jcart; }
   void attach_flash(FlashCart *flash) noexcept { flash_ = flash; }
   void attach_svp(Svp *svp) noexcept { svp_ = svp; }
+  void attach_pico(Pico *pico) noexcept { pico_ = pico; }
   void attach_unlicensed(UnlicensedMapper *unlicensed) noexcept {
     unlicensed_ = unlicensed;
   }
@@ -115,6 +117,7 @@ private:
   JCart *jcart_ = nullptr;
   FlashCart *flash_ = nullptr;
   Svp *svp_ = nullptr;
+  Pico *pico_ = nullptr;
   UnlicensedMapper *unlicensed_ = nullptr;
   IMcdBusExpansion *mcd_ = nullptr;
   bool sram_mapped_ = false;

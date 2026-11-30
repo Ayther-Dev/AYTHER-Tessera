@@ -49,7 +49,7 @@ public:
   }
 
   [[nodiscard]] std::string_view backend_id() const noexcept override {
-    return "megadrive";
+    return system_->pico().present() ? "pico" : "megadrive";
   }
   [[nodiscard]] std::uint64_t capabilities() const noexcept override {
     return kCapabilities;
@@ -71,7 +71,10 @@ public:
   [[nodiscard]] bool original_available() const noexcept override {
     return frame_ != 0 && !pixels_.empty();
   }
-  [[nodiscard]] std::uint32_t system() const noexcept override { return 1; }
+  [[nodiscard]] std::uint32_t system() const noexcept override {
+    return system_->pico().present() ? TESSERA_SYSTEM_PICO
+                                     : TESSERA_SYSTEM_MEGA_DRIVE;
+  }
   [[nodiscard]] std::uint32_t frame_width() const noexcept override {
     return width_;
   }
@@ -595,7 +598,7 @@ std::unique_ptr<IEmulatedSystem> make_backend(std::string_view id,
                                               wire::View content,
                                               wire::View memory,
                                               RegionChoice choice) {
-  require(id == "megadrive", TESSERA_IMPLEMENTATION_UNAVAILABLE,
+  require(id == "megadrive" || id == "pico", TESSERA_IMPLEMENTATION_UNAVAILABLE,
           TESSERA_PHASE_CREATE);
   return std::make_unique<NativeBackend>(content, memory, choice);
 }

@@ -149,6 +149,10 @@ System::System(std::vector<std::uint8_t> rom, const MachineConfig &config)
     flash_.init(sc.flash, bus_.rom());
   if (sc.svp)
     svp_.init(bus_.rom());
+  if (is_pico_rom(bus_.rom()))
+    pico_.init(bus_.rom(), config_.region == Region::japan   ? 0x00U
+                           : config_.region == Region::europe ? 0x60U
+                                                              : 0x20U);
   if (sc.unlicensed != UnlicensedKind::none)
     unlicensed_.init(sc.unlicensed, bus_.rom());
   if (eeprom_.present())
@@ -159,6 +163,8 @@ System::System(std::vector<std::uint8_t> rom, const MachineConfig &config)
     bus_.attach_flash(&flash_);
   if (svp_.present())
     bus_.attach_svp(&svp_);
+  if (pico_.present())
+    bus_.attach_pico(&pico_);
   if (unlicensed_.present())
     bus_.attach_unlicensed(&unlicensed_);
   vdp_.set_dma_reader([this](std::uint32_t address) -> std::uint16_t {
@@ -538,6 +544,11 @@ void System::run_frame() {
   psg_.run_to(frame_master + cycles_per_frame(config_.standard));
   mixer_.push(ym_.samples(), psg_.samples(), ym_.raw_samples(),
               psg_.raw_samples());
+  if (pico_.present()) {
+    const auto base = mixer_.output();
+    pico_audio_.assign(base.begin(), base.end());
+    pico_.mix_adpcm(pico_audio_, 48000);
+  }
   for (const auto &active : cheats_) {
     if (!cheat_targets_ram(active.cheat))
       continue;
@@ -1182,6 +1193,8 @@ std::vector<std::uint8_t> System::save_state() const {
     flash_.save(w);
   if (svp_.present())
     svp_.save(w);
+  if (pico_.present())
+    pico_.save(w);
   if (unlicensed_.present())
     unlicensed_.save(w);
   w.u32(kStateEnd);
@@ -1272,6 +1285,8 @@ bool System::read_state(std::span<const std::uint8_t> state) {
     flash_.load(r);
   if (svp_.present())
     svp_.load(r);
+  if (pico_.present())
+    pico_.load(r);
   if (unlicensed_.present())
     unlicensed_.load(r);
   if (r.u32() != kStateEnd || !r.finished())

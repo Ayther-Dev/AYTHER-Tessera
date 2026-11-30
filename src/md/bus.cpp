@@ -84,6 +84,9 @@ std::uint8_t Bus::read8(std::uint32_t address) {
   if (unlicensed_ && unlicensed_->present() && unlicensed_->handles_read(a)) {
     return unlicensed_->read8(a);
   }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    return pico_->read8(a);
+  }
   switch (const Target t = classify(a)) {
   case Target::rom: {
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a)) {
@@ -140,6 +143,10 @@ std::uint16_t Bus::read16(std::uint32_t address) {
       (unlicensed_->handles_read(a) || unlicensed_->handles_read(a + 1U))) {
     return static_cast<std::uint16_t>((unlicensed_->read8(a) << 8) |
                                       unlicensed_->read8(a + 1U));
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    return static_cast<std::uint16_t>((pico_->read8(a) << 8) |
+                                      pico_->read8(a + 1U));
   }
   switch (const Target t = classify(a)) {
   case Target::rom: {
@@ -213,6 +220,10 @@ void Bus::write8(std::uint32_t address, std::uint8_t value) {
     unlicensed_->write8(a, value);
     return;
   }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    pico_->write8(a, value);
+    return;
+  }
   switch (const Target t = classify(a)) {
   case Target::rom:
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a)) {
@@ -260,6 +271,11 @@ void Bus::write16(std::uint32_t address, std::uint16_t value) {
       (unlicensed_->handles_write(a) || unlicensed_->handles_write(a + 1U))) {
     unlicensed_->write8(a, static_cast<std::uint8_t>(value >> 8));
     unlicensed_->write8(a + 1U, static_cast<std::uint8_t>(value));
+    return;
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    pico_->write8(a, static_cast<std::uint8_t>(value >> 8));
+    pico_->write8(a + 1U, static_cast<std::uint8_t>(value));
     return;
   }
   switch (const Target t = classify(a)) {

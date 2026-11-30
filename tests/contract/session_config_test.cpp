@@ -41,7 +41,7 @@ std::vector<std::uint8_t> fx01_memory() {
 }
 
 std::vector<std::uint8_t> default_memory_for(std::string_view id) {
-  if (id == "megadrive" || id == "clownmdemu")
+  if (id == "megadrive" || id == "clownmdemu" || id == "pico")
     return std::vector<std::uint8_t>(65536, 0);
   if (id == "synthetic.minimal" || id == "synthetic.complete")
     return fx01_memory();
@@ -53,6 +53,8 @@ std::size_t expected_size_for(std::string_view id) {
     return 2797;
   if (id == "megacd")
     return 1066;
+  if (id == "pico")
+    return 1064;
   if (id == "mastersystem")
     return 2800;
   if (id == "gamegear")

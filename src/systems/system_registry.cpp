@@ -17,7 +17,7 @@
 namespace tessera {
 std::span<const SystemRegistration> SystemRegistry::registrations() {
   constexpr std::size_t count = 2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) +
-                                (TESSERA_MEGADRIVE ? 2 : 0) +
+                                (TESSERA_MEGADRIVE ? 3 : 0) +
                                 (TESSERA_SMS ? 3 : 0);
   static_assert(count <= kMaxRegistrations);
   static const std::array<SystemRegistration, count> entries{{
@@ -36,6 +36,8 @@ std::span<const SystemRegistration> SystemRegistry::registrations() {
 #if TESSERA_MEGADRIVE
       {"megacd", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_MEGA_CD, 0x1FFF,
        mcd::make_backend},
+      {"pico", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_PICO, 0x1FFF,
+       md::make_backend},
 #endif
 #if TESSERA_CLOWN_REFERENCE
       {"clownmdemu", TESSERA_BACKEND_PRODUCT, TESSERA_SYSTEM_MEGA_DRIVE, 0x1FFF,
@@ -71,7 +73,7 @@ bool SystemRegistry::initial_reset_fault(std::string_view id,
 std::string SystemRegistry::resolve(std::string_view requested,
                                     wire::View content,
                                     std::uint32_t system_override) {
-  require(system_override <= TESSERA_SYSTEM_MEGA_CD);
+  require(system_override <= TESSERA_SYSTEM_PICO);
   if (const auto *entry = find(requested)) {
     require(system_override == entry->system, TESSERA_INVALID_CONTENT);
     if (entry->kind == TESSERA_BACKEND_PRODUCT) {
