@@ -17,6 +17,8 @@ jobs:
     name: Core checks
     runs-on: windows-2025-vs2026
     timeout-minutes: 15
+    env:
+      TESSERA_LANG: invalid
     defaults:
       run:
         shell: pwsh
@@ -44,6 +46,8 @@ jobs:
           ./tools/check.ps1 -Preset windows-dev -Stage Configure -Jobs 4
           ./tools/check.ps1 -Preset windows-dev -Stage Build -Jobs 4
           ctest --test-dir build/windows-dev --output-on-failure -j 4
+      - name: Verify CLI language selection
+        run: ./tools/verify-cli-language.ps1 -CliPath build/windows-dev/src/tessera.exe
       - name: Verify TESSERA_BUILD_SMS=OFF incrementally
         run: |
           ./tools/check.ps1 -Preset windows-dev-sms-off -Stage Configure -Jobs 4

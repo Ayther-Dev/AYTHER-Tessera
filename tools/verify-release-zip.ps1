@@ -33,6 +33,7 @@ try {
     if (($actual -join ',') -cne ($expected -join ',')) {
         throw "RELEASE_BACKENDS_MISMATCH: expected [$($expected -join ', ')], got [$($actual -join ', ')]."
     }
+    & "$PSScriptRoot/verify-cli-language.ps1" -CliPath $cli.FullName
     Write-Host "Release ZIP verified: $($actual -join ', ')."
 } finally {
     if ($hadTesseraLang) {
