@@ -50,46 +50,48 @@ TEST_CASE("Mega-CD savestate restores full state deterministically across "
   const auto cfg =
       tessera::md::MachineConfig::for_region(tessera::md::Region::usa);
 
-  tessera::mcd::McdSystem sys_a(bios, make_synth_disc(), cfg);
+  auto sys_a =
+      std::make_unique<tessera::mcd::McdSystem>(bios, make_synth_disc(), cfg);
 
   // Mutate state across all Mega-CD subsystems before checkpointing:
   // 1. Write Sub-CPU program & release reset
-  sys_a.gate_array().main_write16(0xA12010U, 0x1234U);
-  sys_a.gate_array().sub_write16(0xFF8020U, 0x5678U);
+  sys_a->gate_array().main_write16(0xA12010U, 0x1234U);
+  sys_a->gate_array().sub_write16(0xFF8020U, 0x5678U);
   // 2. Write RF5C164 Wave RAM & enable channel 0
-  sys_a.pcm().write(0x000FU, 0x80U); // CTRL: EN=1
-  sys_a.pcm().write(0x2001U, 0xC0U);
-  sys_a.pcm().write(0x0001U, 0x80U); // ENV
-  sys_a.pcm().write(0x0011U, 0xFEU); // Channel 0 ON
+  sys_a->pcm().write(0x000FU, 0x80U); // CTRL: EN=1
+  sys_a->pcm().write(0x2001U, 0xC0U);
+  sys_a->pcm().write(0x0001U, 0x80U); // ENV
+  sys_a->pcm().write(0x0011U, 0xFEU); // Channel 0 ON
   // 3. Mutate BuRAM
-  sys_a.buram().write_internal(0x0001U, 0x7EU);
+  sys_a->buram().write_internal(0x0001U, 0x7EU);
   // 4. Advance 5 frames
   for (int i = 0; i < 5; ++i) {
-    sys_a.run_frame();
+    sys_a->run_frame();
   }
 
-  const auto snapshot = sys_a.save_state();
+  const auto snapshot = sys_a->save_state();
   REQUIRE_FALSE(snapshot.empty());
 
   // Advance sys_a 5 more frames
   for (int i = 0; i < 5; ++i) {
-    sys_a.run_frame();
+    sys_a->run_frame();
   }
 
   // Create a fresh McdSystem (cross-process simulation) and restore snapshot
-  tessera::mcd::McdSystem sys_b(bios, make_synth_disc(), cfg);
-  REQUIRE(sys_b.restore_state(snapshot));
+  auto sys_b =
+      std::make_unique<tessera::mcd::McdSystem>(bios, make_synth_disc(), cfg);
+  REQUIRE(sys_b->restore_state(snapshot));
   for (int i = 0; i < 5; ++i) {
-    sys_b.run_frame();
+    sys_b->run_frame();
   }
 
-  CHECK(sys_b.save_state() == sys_a.save_state());
-  CHECK(sys_b.frame_pixels() == sys_a.frame_pixels());
-  CHECK(std::equal(sys_b.audio().begin(), sys_b.audio().end(),
-                   sys_a.audio().begin(), sys_a.audio().end()));
-  CHECK(sys_b.buram().internal_bytes()[0] == 0x7EU);
-  CHECK(sys_b.gate_array().main_comm_cmd(0) == 0x1234U);
-  CHECK(sys_b.gate_array().sub_comm_stat(0) == 0x5678U);
+  CHECK(sys_b->save_state() == sys_a->save_state());
+  CHECK(sys_b->frame_pixels() == sys_a->frame_pixels());
+  CHECK(std::equal(sys_b->audio().begin(), sys_b->audio().end(),
+                   sys_a->audio().begin(), sys_a->audio().end()));
+  CHECK(sys_b->buram().internal_bytes()[0] == 0x7EU);
+  CHECK(sys_b->gate_array().main_comm_cmd(0) == 0x1234U);
+  CHECK(sys_b->gate_array().sub_comm_stat(0) == 0x5678U);
 }
 
 TEST_CASE(
