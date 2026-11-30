@@ -38,7 +38,8 @@ int main() {
   std::uint32_t required = 0;
   if (tessera_backends_enumerate_v1(nullptr, 0, &required, &context) !=
           TESSERA_BUFFER_TOO_SMALL ||
-      (required != 2 && required != 3 && required != 6))
+      (required != 2 && required != 3 && required != 5 && required != 6 &&
+       required != 8))
     return 3;
   std::array<tessera_backend_info_v1, 16> backends{};
   for (auto &backend : backends)
