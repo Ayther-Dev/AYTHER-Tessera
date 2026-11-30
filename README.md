@@ -3,7 +3,7 @@
 Núcleo abierto de emulación multisistema para ejecución determinista,
 observabilidad estructurada y sustitución gráfica en ejecución.
 
-**Estado al 2026-11-29:** el MVP nativo de Windows x64 y Mega Drive obtuvo
+**Estado al 2026-11-30:** el MVP nativo de Windows x64 y Mega Drive obtuvo
 [aceptación técnica](specs/001-mvp-core/acceptance-report.md) el 2026-10-20.
 En la línea `v0.2.0-rc` del núcleo propio, las puertas **G1** (2026-11-09),
 **G2** (2026-11-12) y **G3** (2026-11-16) están **cerradas**, con Tessera
@@ -11,12 +11,27 @@ activado por defecto en instalaciones nuevas de Lab y Play CE. La puerta **G2**
 cerró con dos defectos de identidad de audio diferidos a microtemporización
 post-G2/G3 (*Gunstar Heroes* y *Phantasy Star IV*, corte del stream DAC en
 frontera de frame, registrados en [excepciones de paridad](docs/parity-exceptions.md)),
-y **G3** aceptó la diferencia benigna del frame 315 de *Golden Axe*. La fase 6
-(Master System, Game Gear y SG-1000) está fusionada en el código detrás de
-`TESSERA_BUILD_SMS=OFF` en `windows-release` con la puerta **G6 abierta**
-(`v0.2.0-rc.10` publica ABI 1.2 con `megadrive` y los backends sintéticos). La
-línea 0.2 sigue en candidatos `v0.2.0-rc` y no tiene versión estable; la matriz
-fechada de puertas y productos está en la [hoja de ruta](docs/roadmap.md).
+y **G3** aceptó la diferencia benigna del frame 315 de *Golden Axe*. Las puertas
+**G4** (Mega-CD), **G5** (cartuchos especiales) y **G6** (SMS/GG/SG-1000 y Sega
+Pico) mantienen pendiente su validación diferencial comercial contra `gpgx`.
+
+- **Alcance distribuido en `v0.2.0-rc.11` (ABI 1.2, CLI en `en`/`es`):** el
+  paquete `windows-release` compila con `TESSERA_BUILD_MEGADRIVE=ON` y
+  `TESSERA_BUILD_SMS=OFF`, por lo que incluye **`megadrive`**, **`megacd`**
+  (Mega-CD), **`pico`** (Sega Pico), **`synthetic.minimal`** y
+  **`synthetic.complete`**. Los backends de **Master System (`mastersystem`)**,
+  **Game Gear (`gamegear`)** y **SG-1000 (`sg1000`)** están desactivados hasta
+  cerrar **G6**.
+- **Criterio para próximos candidatos `v0.2.0-rc`:** antes de completar su
+  validación diferencial comercial contra `gpgx`, los candidatos `v0.2.0-rc.*`
+  pueden incluir únicamente los backends propios compilados bajo
+  `TESSERA_BUILD_MEGADRIVE=ON` (`megadrive`, `megacd`, `pico`) y los sintéticos
+  (`synthetic.minimal`, `synthetic.complete`), manteniendo `TESSERA_BUILD_SMS=OFF`
+  (`mastersystem`, `gamegear`, `sg1000` excluidos) hasta cerrar **G6**, y sin
+  `clownmdemu`.
+
+La línea 0.2 sigue en candidatos `v0.2.0-rc` y no tiene versión estable; la
+matriz fechada de puertas, locks y productos está en la [hoja de ruta](docs/roadmap.md).
 
 El MVP utilizó ClownMDEmu tras compararlo con ares. Las
 [fases 0](docs/phase-0-results.md), [1](docs/phase-1-results.md),
