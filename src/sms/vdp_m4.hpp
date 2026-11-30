@@ -2,6 +2,7 @@
 // (spec 008, Phase 6 / TP-601.2).
 #pragma once
 #include "md/state_io.hpp"
+#include "tessera/tessera_observation.h"
 
 #include <array>
 #include <cstdint>
@@ -48,6 +49,19 @@ public:
     return model_ == ConsoleModel::game_gear ? kGgHeight : kSmsHeight;
   }
   std::span<const std::uint32_t> framebuffer() const noexcept { return fb_; }
+  std::span<const std::uint8_t> attribution() const noexcept {
+    return attribution_;
+  }
+  std::span<const tessera_obs_sprite_v1> parsed_sprites() const noexcept {
+    return parsed_sprites_;
+  }
+  std::uint8_t parsed_sprite_count() const noexcept {
+    return parsed_sprite_count_;
+  }
+  std::span<const std::uint8_t> sprite_outcome() const noexcept {
+    return sprite_outcome_;
+  }
+  void palette_rgb565(std::span<std::uint16_t, 256> out) const noexcept;
   std::span<const std::uint8_t> vram() const noexcept { return vram_; }
   std::span<const std::uint8_t> cram() const noexcept { return cram_; }
   std::span<const std::uint8_t> regs() const noexcept { return regs_; }
@@ -58,6 +72,7 @@ public:
 private:
   void render_mode4_line(int line) noexcept;
   void render_tms_line(int line) noexcept;
+  void capture_sprites() noexcept;
   std::uint32_t sms_palette_argb(std::uint8_t index) const noexcept;
   std::uint32_t gg_palette_argb(std::uint8_t index) const noexcept;
 
@@ -66,6 +81,10 @@ private:
   std::array<std::uint8_t, 64> cram_{};
   std::array<std::uint8_t, 16> regs_{};
   std::array<std::uint32_t, kSmsWidth * kSmsHeight> fb_{};
+  std::array<std::uint8_t, kSmsWidth * kSmsHeight> attribution_{};
+  std::array<tessera_obs_sprite_v1, 128> parsed_sprites_{};
+  std::uint8_t parsed_sprite_count_ = 0;
+  std::array<std::uint8_t, 80> sprite_outcome_{};
 
   std::uint16_t addr_ = 0;
   std::uint8_t code_ = 0;
