@@ -1,5 +1,6 @@
 // Lado Tessera del banco diferencial (spec 008, TP-005.5): ejecuta un backend
 // por la API pública y hashea cada frame con el mismo formato que el oráculo.
+#include "cli/messages/catalog.hpp"
 #include "cli/public_client.hpp"
 #include "domain/wire.hpp"
 #include "libretro_host.hpp"
@@ -52,10 +53,13 @@ RunResult run_tessera(const std::string &backend_id,
         result.peak = std::max(result.peak, std::abs(int{pcm[k]}));
     }
   } catch (const tessera::cli::ClientError &e) {
-    result.error = "API pública: " + e.text + " " +
-                   tessera::cli::status_text(e.context) + " (código " +
-                   std::to_string(e.context.code) + ", fase " +
-                   std::to_string(e.context.phase) + ")";
+    result.error = "public API: ";
+    if (e.id)
+      result.error +=
+          std::string(tessera::cli::messages::message_key(*e.id)) + " ";
+    result.error += tessera::cli::technical_status_text(e.context) + " (code " +
+                    std::to_string(e.context.code) + ", phase " +
+                    std::to_string(e.context.phase) + ")";
   } catch (const std::exception &e) {
     result.error = e.what();
   }

@@ -302,7 +302,7 @@ TEST_CASE("T-CLI-1..9: config build subcommand, atomic write and replay") {
   const auto cb = run({L"config", L"build", L"--backend", L"synthetic.complete",
                        L"--out", out_cfg.wstring()});
   REQUIRE(cb.exit_code == 0);
-  CHECK(cb.report.at("schema_version") == 1);
+  CHECK(cb.report.at("schema_version") == 2);
   CHECK(cb.report.at("code") == 0);
   CHECK(cb.report.at("phase") == 0);
   CHECK(cb.report.at("command") == "config build");

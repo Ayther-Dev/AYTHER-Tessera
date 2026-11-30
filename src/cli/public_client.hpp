@@ -1,5 +1,6 @@
 #pragma once
 
+#include "messages/message_id.hpp"
 #include <nlohmann/json.hpp>
 #include <picosha2.h>
 #include <tessera/tessera.h>
@@ -11,6 +12,7 @@
 #include <exception>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,24 +34,26 @@ template <class T> T init() {
 
 struct ClientError final : std::exception {
   tessera_context_v1 context;
-  std::string text;
-  ClientError(tessera_context_v1 value, std::string message = {})
-      : context(value), text(std::move(message)) {}
+  std::optional<messages::MessageId> id;
+  explicit ClientError(
+      tessera_context_v1 value,
+      std::optional<messages::MessageId> message_id = std::nullopt)
+      : context(value), id(message_id) {}
   const char *what() const noexcept override { return "TESSERA_CLI_FAILURE"; }
 };
 
 [[noreturn]] inline void fail(tessera_status code, std::uint32_t phase,
-                              std::string text) {
+                              messages::MessageId id) {
   auto context = init<tessera_context_v1>();
   context.code = code;
   context.phase = phase;
-  throw ClientError{context, std::move(text)};
+  throw ClientError{context, id};
 }
 inline void ensure(bool condition,
                    tessera_status code = TESSERA_INVALID_ARGUMENT,
-                   std::string text = "Los datos no son válidos.") {
+                   messages::MessageId id = messages::MessageId::invalid_data) {
   if (!condition)
-    fail(code, TESSERA_PHASE_VALIDATE, std::move(text));
+    fail(code, TESSERA_PHASE_VALIDATE, id);
 }
 inline void require_ok(tessera_status status,
                        const tessera_context_v1 &context) {
@@ -84,7 +88,7 @@ inline void put(Bytes &out, std::uint64_t value, unsigned count) {
 }
 inline std::uint64_t read_le(View bytes, std::size_t offset, unsigned count) {
   ensure(count <= 8 && offset <= bytes.size() && count <= bytes.size() - offset,
-         TESSERA_INVALID_TRACE, "La traza está truncada.");
+         TESSERA_INVALID_TRACE, messages::MessageId::trace_truncated);
   std::uint64_t value = 0;
   for (unsigned byte = 0; byte < count; ++byte)
     value |= std::uint64_t{bytes[offset + byte]} << (byte * 8);
@@ -115,7 +119,7 @@ inline Bytes array(const std::vector<Bytes> &entries) {
 template <std::size_t N> std::string fixed_string(const char (&value)[N]) {
   const auto end = std::find(value, value + N, '\0');
   ensure(end != value + N, TESSERA_BACKEND_FAILURE,
-         "El backend devolvió una identidad inválida.");
+         messages::MessageId::backend_invalid_identity);
   return {value, end};
 }
 inline std::vector<tessera_backend_info_v1> backends() {
@@ -139,7 +143,7 @@ inline tessera_backend_info_v1 find_backend(std::string_view id) {
     if (fixed_string(backend.id) == id)
       return backend;
   fail(TESSERA_IMPLEMENTATION_UNAVAILABLE, TESSERA_PHASE_CREATE,
-       "El backend solicitado no está disponible.");
+       messages::MessageId::backend_unavailable);
 }
 inline Bytes demo_content(std::string_view id) {
   ensure(id == "synthetic.minimal" || id == "synthetic.complete");
@@ -176,12 +180,12 @@ inline void write_file_atomic(const std::filesystem::path &target, View bytes) {
   std::error_code ec;
   if (target.empty() || std::filesystem::is_directory(target, ec))
     fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
-         "La ruta de salida no es un archivo válido.");
+         messages::MessageId::io_output_path_not_file);
   const auto parent = target.parent_path();
   const auto filename = target.filename().wstring();
   if (filename.empty())
     fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
-         "La ruta de salida no es un archivo válido.");
+         messages::MessageId::io_output_path_not_file);
   static std::atomic<std::uint64_t> counter{0};
   const auto seq = counter.fetch_add(1, std::memory_order_relaxed);
   const auto pid = static_cast<std::uint64_t>(GetCurrentProcessId());
@@ -197,7 +201,7 @@ inline void write_file_atomic(const std::filesystem::path &target, View bytes) {
                               CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr);
   if (handle == INVALID_HANDLE_VALUE)
     fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
-         "No se pudo crear el archivo temporal de salida.");
+         messages::MessageId::io_temp_create_failed);
   bool ok = true;
   std::size_t written_total = 0;
   while (written_total < bytes.size()) {
@@ -219,7 +223,7 @@ inline void write_file_atomic(const std::filesystem::path &target, View bytes) {
                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
     DeleteFileW(temp_path.c_str());
     fail(TESSERA_IO_OTHER, TESSERA_PHASE_WRITE,
-         "No se pudo escribir el archivo de salida.");
+         messages::MessageId::io_output_write_failed);
   }
 }
 inline std::array<tessera_input_assignment_v1, 8>
@@ -369,16 +373,16 @@ inline CanonicalDigests canonical_digests(PublicSession &session) {
   return {digest(state), digest(canonical_video(original)),
           digest(canonical_audio(original))};
 }
-inline std::string status_text(const tessera_context_v1 &context) {
+inline std::string technical_status_text(const tessera_context_v1 &context) {
   std::uint64_t required = 0;
   const auto first =
       tessera_status_format_v1(&context, {nullptr, 0}, &required);
   if (first != TESSERA_BUFFER_TOO_SMALL || required > 65536)
-    return "La operación no pudo completarse.";
+    return "Status text unavailable.";
   Bytes text(static_cast<std::size_t>(required));
   if (tessera_status_format_v1(&context, {text.data(), text.size()},
                                &required) != TESSERA_OK)
-    return "La operación no pudo completarse.";
+    return "Status text unavailable.";
   return {text.begin(), text.end()};
 }
 } // namespace tessera::cli
