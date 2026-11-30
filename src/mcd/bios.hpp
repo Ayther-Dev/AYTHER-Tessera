@@ -26,8 +26,7 @@ inline constexpr std::size_t kBiosSizeBytes = 131072; // 128 KiB
 /// Validates a user-supplied Mega-CD BIOS image in memory (RF-1.3).
 /// Returns ok=true and detected region on success, or error_code
 /// "bios.missing" / "bios.invalid" with a diagnostic message.
-[[nodiscard]] BiosValidation
-validate_bios(std::span<const std::uint8_t> data);
+[[nodiscard]] BiosValidation validate_bios(std::span<const std::uint8_t> data);
 
 /// Loads and validates a Mega-CD BIOS file from disk.
 [[nodiscard]] BiosValidation

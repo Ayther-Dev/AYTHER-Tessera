@@ -9,11 +9,11 @@ namespace {
 constexpr std::array<std::uint8_t, 7> kPageBitmasks = {
     0x00U, 0x01U, 0x03U, 0x07U, 0x0FU, 0x1FU, 0x3FU};
 
-constexpr std::array<int, 16> kUpdStepAdjust = {
-    -1, -1, 0, 0, 1, 2, 2, 3, -1, -1, 0, 0, 1, 2, 2, 3};
+constexpr std::array<int, 16> kUpdStepAdjust = {-1, -1, 0, 0, 1, 2, 2, 3,
+                                                -1, -1, 0, 0, 1, 2, 2, 3};
 
-constexpr std::array<int, 16> kUpdStepSize = {
-    16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66};
+constexpr std::array<int, 16> kUpdStepSize = {16, 17, 19, 21, 23, 25, 28, 31,
+                                              34, 37, 41, 45, 50, 55, 60, 66};
 
 } // namespace
 
@@ -52,8 +52,10 @@ void Pico::reset() {
 }
 
 void Pico::set_pen(std::uint16_t x, std::uint16_t y, bool pen_down) noexcept {
-  pen_x_ = static_cast<std::uint16_t>(std::clamp<std::uint16_t>(x, 0x003CU, 0x017CU));
-  pen_y_ = static_cast<std::uint16_t>(std::clamp<std::uint16_t>(y, 0x0000U, 0x01FFU));
+  pen_x_ = static_cast<std::uint16_t>(
+      std::clamp<std::uint16_t>(x, 0x003CU, 0x017CU));
+  pen_y_ = static_cast<std::uint16_t>(
+      std::clamp<std::uint16_t>(y, 0x0000U, 0x01FFU));
   pen_down_ = pen_down;
 }
 
@@ -128,7 +130,8 @@ void Pico::adpcm_step_nibble(std::uint8_t nibble) noexcept {
     delta = -delta;
   }
   adpcm_sample_ = std::clamp(adpcm_sample_ + delta, -2048, 2047);
-  const int next_idx = static_cast<int>(adpcm_step_idx_) + kUpdStepAdjust[nibble & 0x0FU];
+  const int next_idx =
+      static_cast<int>(adpcm_step_idx_) + kUpdStepAdjust[nibble & 0x0FU];
   adpcm_step_idx_ = static_cast<std::uint8_t>(std::clamp(next_idx, 0, 15));
 }
 
@@ -149,7 +152,8 @@ void Pico::mix_adpcm(std::span<std::int16_t> out_stereo,
             adpcm_playing_ = false;
           } else {
             current_byte_ = fifo_[fifo_head_];
-            fifo_head_ = static_cast<std::uint8_t>((fifo_head_ + 1U) % fifo_.size());
+            fifo_head_ =
+                static_cast<std::uint8_t>((fifo_head_ + 1U) % fifo_.size());
             --fifo_count_;
             adpcm_step_nibble(current_byte_ >> 4);
             high_nibble_ = true;
@@ -162,10 +166,10 @@ void Pico::mix_adpcm(std::span<std::int16_t> out_stereo,
     }
     if (adpcm_playing_) {
       const std::int32_t s = adpcm_sample_ * 8;
-      out_stereo[f * 2] = static_cast<std::int16_t>(
-          std::clamp(static_cast<std::int32_t>(out_stereo[f * 2]) + s, -32768, 32767));
-      out_stereo[f * 2 + 1] = static_cast<std::int16_t>(
-          std::clamp(static_cast<std::int32_t>(out_stereo[f * 2 + 1]) + s, -32768, 32767));
+      out_stereo[f * 2] = static_cast<std::int16_t>(std::clamp(
+          static_cast<std::int32_t>(out_stereo[f * 2]) + s, -32768, 32767));
+      out_stereo[f * 2 + 1] = static_cast<std::int16_t>(std::clamp(
+          static_cast<std::int32_t>(out_stereo[f * 2 + 1]) + s, -32768, 32767));
     }
   }
 }

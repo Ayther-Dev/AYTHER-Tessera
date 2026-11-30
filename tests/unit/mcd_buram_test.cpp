@@ -8,7 +8,8 @@
 #include <fstream>
 #include <vector>
 
-TEST_CASE("BuRam internal 8 KiB is wired to GateArray $FE0000-$FE3FFF odd bytes") {
+TEST_CASE(
+    "BuRam internal 8 KiB is wired to GateArray $FE0000-$FE3FFF odd bytes") {
   tessera::mcd::GateArray ga;
   tessera::mcd::BuRam buram;
 
@@ -26,12 +27,14 @@ TEST_CASE("BuRam internal 8 KiB is wired to GateArray $FE0000-$FE3FFF odd bytes"
 }
 
 TEST_CASE("BuRam saves atomically and exchanges byte-compatible .brm images") {
-  const auto dir = std::filesystem::temp_directory_path() / "tessera_mcd_buram_test";
+  const auto dir =
+      std::filesystem::temp_directory_path() / "tessera_mcd_buram_test";
   std::filesystem::create_directories(dir);
   const auto brm_path = dir / "scd.brm";
 
   // Simulate an 8 KiB .brm file created by gpgx.
-  std::vector<std::uint8_t> external_brm(tessera::mcd::BuRam::kInternalSize, 0xAA);
+  std::vector<std::uint8_t> external_brm(tessera::mcd::BuRam::kInternalSize,
+                                         0xAA);
   external_brm[0] = 'S';
   external_brm[1] = 'A';
   external_brm[2] = 'V';
@@ -59,8 +62,7 @@ TEST_CASE("BuRam saves atomically and exchanges byte-compatible .brm images") {
   // Verify exact byte-for-byte persistence.
   tessera::mcd::BuRam reloaded;
   REQUIRE(reloaded.load_atomic(brm_path));
-  CHECK(reloaded.internal_bytes().size() ==
-        tessera::mcd::BuRam::kInternalSize);
+  CHECK(reloaded.internal_bytes().size() == tessera::mcd::BuRam::kInternalSize);
   CHECK(reloaded.internal_bytes()[4] == 0x55U);
   CHECK(reloaded.internal_bytes()[0] == 'S');
 

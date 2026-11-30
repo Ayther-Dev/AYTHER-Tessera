@@ -83,7 +83,8 @@ void GateArray::tick_sub_cycles(std::uint32_t sub_cycles) {
   stopwatch_sub_accum_ += sub_cycles;
   while (stopwatch_sub_accum_ >= kStopwatchSubCycles) {
     stopwatch_sub_accum_ -= kStopwatchSubCycles;
-    reg_stopwatch_ = static_cast<std::uint16_t>((reg_stopwatch_ + 1U) & 0x0FFFU);
+    reg_stopwatch_ =
+        static_cast<std::uint16_t>((reg_stopwatch_ + 1U) & 0x0FFFU);
   }
 
   if (reg_int3_reload_ != 0) {
@@ -100,8 +101,7 @@ void GateArray::tick_sub_cycles(std::uint32_t sub_cycles) {
 }
 
 void GateArray::execute_cdc_dma(std::span<const std::uint16_t> words) {
-  const auto dest =
-      static_cast<CdcDeviceDest>((reg_cdc_mode_ >> 8) & 0x07U);
+  const auto dest = static_cast<CdcDeviceDest>((reg_cdc_mode_ >> 8) & 0x07U);
   std::uint32_t dst_addr = static_cast<std::uint32_t>(reg_cdc_dma_addr_) << 3;
 
   if (dest == CdcDeviceDest::PcmDma) {
@@ -109,7 +109,8 @@ void GateArray::execute_cdc_dma(std::span<const std::uint16_t> words) {
       pcm_dma_sink_(dst_addr, words);
     }
     reg_cdc_dma_addr_ = static_cast<std::uint16_t>(
-        reg_cdc_dma_addr_ + static_cast<std::uint16_t>((words.size() * 2 + 7) / 8));
+        reg_cdc_dma_addr_ +
+        static_cast<std::uint16_t>((words.size() * 2 + 7) / 8));
     return;
   }
 
@@ -324,11 +325,13 @@ std::uint16_t GateArray::sub_read16(std::uint32_t addr) const {
     return 0xFFFFU;
   }
   if (a >= 0xFE0000U && a <= 0xFE3FFFU) {
-    return buram_read_ ? static_cast<std::uint16_t>(0xFF00U | buram_read_((a + 1) & 0x3FFFU))
+    return buram_read_ ? static_cast<std::uint16_t>(
+                             0xFF00U | buram_read_((a + 1) & 0x3FFFU))
                        : 0xFFFFU;
   }
   if (a >= 0xFF0000U && a <= 0xFF3FFFU) {
-    return pcm_read_ ? static_cast<std::uint16_t>(0xFF00U | pcm_read_((a + 1) & 0x3FFFU))
+    return pcm_read_ ? static_cast<std::uint16_t>(0xFF00U |
+                                                  pcm_read_((a + 1) & 0x3FFFU))
                      : 0xFFFFU;
   }
   if (a >= 0xFF8000U && a <= 0xFF807FU) {
@@ -420,8 +423,7 @@ std::uint16_t GateArray::read_main_reg(std::uint32_t reg_off) const {
   switch (reg_off) {
   case 0x00:
     return static_cast<std::uint16_t>(
-        (reg_reset_ & 0x0003U) |
-        ((reg_irq_mask_ & 0x0004U) ? 0x8000U : 0U) |
+        (reg_reset_ & 0x0003U) | ((reg_irq_mask_ & 0x0004U) ? 0x8000U : 0U) |
         ((pending_irqs_ & 0x04U) ? 0x0100U : 0U));
   case 0x02:
     return reg_mem_mode_;
@@ -452,8 +454,8 @@ void GateArray::write_main_reg(std::uint32_t reg_off, std::uint16_t val,
   switch (reg_off) {
   case 0x00:
     if (mask & 0x00FFU) {
-      reg_reset_ = static_cast<std::uint16_t>((reg_reset_ & 0xFF00U) |
-                                              (val & 0x0003U));
+      reg_reset_ =
+          static_cast<std::uint16_t>((reg_reset_ & 0xFF00U) | (val & 0x0003U));
     }
     if ((mask & 0xFF00U) && (val & 0x0100U)) {
       raise_sub_irq(2);
@@ -466,8 +468,8 @@ void GateArray::write_main_reg(std::uint32_t reg_off, std::uint16_t val,
                                                (reg_mem_mode_ & 0x0007U));
     if ((mask & 0x0002U) && (val & 0x0002U)) {
       // Main sets DMNA: hand Word-RAM to Sub in 2M mode, or request swap.
-      reg_mem_mode_ = static_cast<std::uint16_t>((reg_mem_mode_ & ~0x0003U) |
-                                                 0x0002U);
+      reg_mem_mode_ =
+          static_cast<std::uint16_t>((reg_mem_mode_ & ~0x0003U) | 0x0002U);
     }
     break;
   }
@@ -526,10 +528,14 @@ std::uint16_t GateArray::read_sub_reg(std::uint32_t reg_off) const {
       return cdd_read_(reg_off);
     }
     if (reg_off >= 0x50 && reg_off <= 0x56) {
-      const std::uint8_t fg = static_cast<std::uint8_t>((reg_font_color_ >> 4) & 0x0FU);
-      const std::uint8_t bg = static_cast<std::uint8_t>(reg_font_color_ & 0x0FU);
-      const int nibble_shift = static_cast<int>((3 - ((reg_off - 0x50) >> 1)) * 4);
-      const std::uint8_t bits = static_cast<std::uint8_t>((reg_font_bits_ >> nibble_shift) & 0x0FU);
+      const std::uint8_t fg =
+          static_cast<std::uint8_t>((reg_font_color_ >> 4) & 0x0FU);
+      const std::uint8_t bg =
+          static_cast<std::uint8_t>(reg_font_color_ & 0x0FU);
+      const int nibble_shift =
+          static_cast<int>((3 - ((reg_off - 0x50) >> 1)) * 4);
+      const std::uint8_t bits =
+          static_cast<std::uint8_t>((reg_font_bits_ >> nibble_shift) & 0x0FU);
       std::uint16_t out = 0;
       for (int b = 0; b < 4; ++b) {
         const std::uint8_t col = ((bits >> (3 - b)) & 1U) ? fg : bg;
@@ -553,8 +559,8 @@ void GateArray::write_sub_reg(std::uint32_t reg_off, std::uint16_t val,
     break;
   case 0x02: {
     const std::uint16_t prev_bank = reg_mem_mode_ & 1U;
-    const std::uint16_t low = static_cast<std::uint16_t>(
-        (reg_mem_mode_ & ~mask) | (val & mask));
+    const std::uint16_t low =
+        static_cast<std::uint16_t>((reg_mem_mode_ & ~mask) | (val & mask));
     reg_mem_mode_ = static_cast<std::uint16_t>((reg_mem_mode_ & 0xFFC0U) |
                                                (low & 0x001CU) | prev_bank);
     if ((mask & 0x0001U) && (val & 0x0001U)) {
@@ -563,7 +569,8 @@ void GateArray::write_sub_reg(std::uint32_t reg_off, std::uint16_t val,
         reg_mem_mode_ =
             static_cast<std::uint16_t>((reg_mem_mode_ & ~0x0003U) | 0x0001U);
       } else {
-        const std::uint16_t flipped = static_cast<std::uint16_t>(prev_bank ^ 1U);
+        const std::uint16_t flipped =
+            static_cast<std::uint16_t>(prev_bank ^ 1U);
         reg_mem_mode_ =
             static_cast<std::uint16_t>((reg_mem_mode_ & ~0x0003U) | flipped);
       }

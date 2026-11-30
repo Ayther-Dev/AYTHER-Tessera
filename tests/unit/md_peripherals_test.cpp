@@ -11,8 +11,10 @@
 using namespace tessera::md;
 
 namespace {
-std::unique_ptr<System> make_system(MachineConfig cfg = MachineConfig::for_region(Region::usa)) {
-  auto sys = std::make_unique<System>(tessera::testrom::vint_counter_rom(), cfg);
+std::unique_ptr<System>
+make_system(MachineConfig cfg = MachineConfig::for_region(Region::usa)) {
+  auto sys =
+      std::make_unique<System>(tessera::testrom::vint_counter_rom(), cfg);
   sys->reset();
   return sys;
 }
@@ -138,21 +140,22 @@ TEST_CASE("Menacer and Justifier report buttons and latch VDP HV counter") {
   sys->set_peripheral(1, PeripheralType::justifier);
   sys->set_lightgun_state(1, 80, 50, 0x01); // Trigger
   sys->write8(0xA1000B, 0x50);
-  sys->write8(0xA10005, 0x00); // TL=0, TH=0
+  sys->write8(0xA10005, 0x00);                  // TL=0, TH=0
   CHECK((sys->read8(0xA10005) & 0x03) == 0x02); // Trigger active low
 }
 
-TEST_CASE("apply_input routes multitap, mouse and lightgun and savestate preserves peripherals") {
+TEST_CASE("apply_input routes multitap, mouse and lightgun and savestate "
+          "preserves peripherals") {
   auto sys = make_system();
   sys->set_peripheral(0, PeripheralType::team_player);
   sys->set_peripheral(1, PeripheralType::mega_mouse);
 
   tessera::InputState in{};
-  in[0] = 1;                  // pad 0 Up
-  in[2 * 12 + 4] = 1;         // pad 2 A
-  in[1 * 12 + 0] = 15;        // mouse dx
-  in[1 * 12 + 1] = -7;        // mouse dy
-  in[1 * 12 + 2] = 0x02;      // mouse right button
+  in[0] = 1;             // pad 0 Up
+  in[2 * 12 + 4] = 1;    // pad 2 A
+  in[1 * 12 + 0] = 15;   // mouse dx
+  in[1 * 12 + 1] = -7;   // mouse dy
+  in[1 * 12 + 2] = 0x02; // mouse right button
   CHECK(apply_input(*sys, in));
 
   const auto saved = sys->save_state();

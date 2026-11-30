@@ -11,7 +11,7 @@ namespace tessera::mcd {
 
 class BuRam {
 public:
-  static constexpr std::size_t kInternalSize = 8192; // 8 KiB
+  static constexpr std::size_t kInternalSize = 8192;          // 8 KiB
   static constexpr std::size_t kDefaultCartSize = 128 * 1024; // 128 KiB
 
   explicit BuRam(std::size_t cart_size = 0);

@@ -44,7 +44,8 @@ public:
 
 private:
   std::array<std::uint8_t, kWidth * kHeight> screen_{};
-  std::array<std::uint32_t, 16> palette_{}; // RGBA8 packed (A<<24 | B<<16 | G<<8 | R)
+  std::array<std::uint32_t, 16>
+      palette_{}; // RGBA8 packed (A<<24 | B<<16 | G<<8 | R)
   std::uint8_t border_color_{0};
   std::uint8_t transparent_color_{0};
   std::uint8_t h_offset_{0};
@@ -72,8 +73,8 @@ public:
   [[nodiscard]] std::uint16_t read_reg(std::uint32_t reg_off) const;
   void write_reg(std::uint32_t reg_off, std::uint16_t val, GateArray &ga);
 
-  /// Advances CD drive by one video frame (75 sectors/sec; ~1.25 sectors @ 60 Hz)
-  /// and mixes CD-DA audio into `out_stereo` (48 kHz S16 interleaved).
+  /// Advances CD drive by one video frame (75 sectors/sec; ~1.25 sectors @ 60
+  /// Hz) and mixes CD-DA audio into `out_stereo` (48 kHz S16 interleaved).
   void step_frame(GateArray &ga, std::span<std::int16_t> out_stereo,
                   std::uint32_t out_rate_hz = 48000, bool pal = false);
 

@@ -68,7 +68,8 @@ TEST_CASE("GateArray PRG-RAM bank, write protect and Word-RAM 2M/1M modes") {
   CHECK(ga.sub_read16(0x0C0000U) == 0x2222U);
 }
 
-TEST_CASE("Sub68k executes synthetic Main<->Sub comm and INT2/INT3 interrupts") {
+TEST_CASE(
+    "Sub68k executes synthetic Main<->Sub comm and INT2/INT3 interrupts") {
   tessera::mcd::GateArray ga;
   tessera::mcd::Sub68k sub(ga);
 
@@ -87,37 +88,51 @@ TEST_CASE("Sub68k executes synthetic Main<->Sub comm and INT2/INT3 interrupts") 
   //   MOVE.W D0, $FF8020        (33C0 00FF 8020) -> write Sub Comm Stat 0
   //   BRA.S -2                  (60FE)
   std::size_t p = 0x0200;
-  write_be16(prg, p, 0x46FCU); p += 2;
-  write_be16(prg, p, 0x2000U); p += 2;
-  write_be16(prg, p, 0x3039U); p += 2;
-  write_be32(prg, p, 0x00FF8010U); p += 4;
-  write_be16(prg, p, 0x5240U); p += 2;
-  write_be16(prg, p, 0x33C0U); p += 2;
-  write_be32(prg, p, 0x00FF8020U); p += 4;
+  write_be16(prg, p, 0x46FCU);
+  p += 2;
+  write_be16(prg, p, 0x2000U);
+  p += 2;
+  write_be16(prg, p, 0x3039U);
+  p += 2;
+  write_be32(prg, p, 0x00FF8010U);
+  p += 4;
+  write_be16(prg, p, 0x5240U);
+  p += 2;
+  write_be16(prg, p, 0x33C0U);
+  p += 2;
+  write_be32(prg, p, 0x00FF8020U);
+  p += 4;
   write_be16(prg, p, 0x60FEU);
 
   // INT2 handler at $0300:
   //   MOVE.W #$BEEF, $FF8022    (33FC BEEF 00FF 8022)
   //   RTE                       (4E73)
   p = 0x0300;
-  write_be16(prg, p, 0x33FCU); p += 2;
-  write_be16(prg, p, 0xBEEFU); p += 2;
-  write_be32(prg, p, 0x00FF8022U); p += 4;
+  write_be16(prg, p, 0x33FCU);
+  p += 2;
+  write_be16(prg, p, 0xBEEFU);
+  p += 2;
+  write_be32(prg, p, 0x00FF8022U);
+  p += 4;
   write_be16(prg, p, 0x4E73U);
 
   // INT3 handler at $0320:
   //   MOVE.W #$CAFE, $FF8024    (33FC CAFE 00FF 8024)
   //   RTE                       (4E73)
   p = 0x0320;
-  write_be16(prg, p, 0x33FCU); p += 2;
-  write_be16(prg, p, 0xCAFEU); p += 2;
-  write_be32(prg, p, 0x00FF8024U); p += 4;
+  write_be16(prg, p, 0x33FCU);
+  p += 2;
+  write_be16(prg, p, 0xCAFEU);
+  p += 2;
+  write_be32(prg, p, 0x00FF8024U);
+  p += 4;
   write_be16(prg, p, 0x4E73U);
 
-  // Main writes Comm Cmd 0 = $0041, enables INT2+INT3 masks on Sub, releases SRES+SBRQ.
+  // Main writes Comm Cmd 0 = $0041, enables INT2+INT3 masks on Sub, releases
+  // SRES+SBRQ.
   ga.main_write16(0xA12010U, 0x0041U);
-  ga.sub_write16(0xFF8032U, 0x000CU); // Enable INT2 (bit 2) and INT3 (bit 3)
-  ga.sub_write16(0xFF8030U, 0x0001U); // INT3 timer = 1 * 384 sub cycles
+  ga.sub_write16(0xFF8032U, 0x000CU);  // Enable INT2 (bit 2) and INT3 (bit 3)
+  ga.sub_write16(0xFF8030U, 0x0001U);  // INT3 timer = 1 * 384 sub cycles
   ga.main_write16(0xA12000U, 0x0001U); // SRES=1, SBRQ=0
 
   // Step Sub-68k for 200 cycles -> reads $0041, writes $0042 to Comm Stat 0.
@@ -137,7 +152,8 @@ TEST_CASE("GateArray CDC DMA transfers words to Word-RAM and PRG-RAM") {
   // Configure CDC DMA to Word-RAM (dest=7) at DMA address $0010 (byte $0080).
   ga.sub_write16(0xFF8004U, 0x0700U);
   ga.sub_write16(0xFF800AU, 0x0010U);
-  const std::array<std::uint16_t, 4> words = {0x1122U, 0x3344U, 0x5566U, 0x7788U};
+  const std::array<std::uint16_t, 4> words = {0x1122U, 0x3344U, 0x5566U,
+                                              0x7788U};
   ga.execute_cdc_dma(words);
 
   // Main owns Word-RAM in 2M mode -> verify at $200080.

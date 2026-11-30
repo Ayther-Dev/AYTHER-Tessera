@@ -212,8 +212,7 @@ void Bus::write8(std::uint32_t address, std::uint8_t value) {
   if (svp_ && svp_->present() &&
       ((a >= 0x300000U && a <= 0x31FFFFU) ||
        (a >= 0xA15000U && a <= 0xA1500FU))) {
-    svp_->write16(a, (a & 1U) ? value
-                              : static_cast<std::uint16_t>(value << 8));
+    svp_->write16(a, (a & 1U) ? value : static_cast<std::uint16_t>(value << 8));
     return;
   }
   if (unlicensed_ && unlicensed_->present() && unlicensed_->handles_write(a)) {

@@ -31,9 +31,8 @@ public:
   void reset();
 
   [[nodiscard]] std::uint8_t read(std::uint32_t offset) const;
-  void write(std::uint32_t offset, std::uint8_t val,
-             std::uint64_t t_global = 0, std::uint32_t t_frame = 0,
-             std::uint32_t t_cycles = 0);
+  void write(std::uint32_t offset, std::uint8_t val, std::uint64_t t_global = 0,
+             std::uint32_t t_frame = 0, std::uint32_t t_cycles = 0);
 
   /// Sets the 18-bit AUDIO_MUTE mask; bits 10..17 mute PCM channels 0..7.
   /// Never included in savestate (RF-3.9 / RF-8.1).

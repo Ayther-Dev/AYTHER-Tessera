@@ -52,8 +52,7 @@ BiosValidation validate_bios(std::span<const std::uint8_t> data) {
   if ((initial_sp & 1U) != 0U || (initial_pc & 1U) != 0U ||
       initial_pc < 0x0200U || initial_pc >= kBiosSizeBytes) {
     return {false, "bios.invalid",
-            "Mega-CD BIOS has an invalid 68000 reset vector.",
-            BiosRegion::Usa};
+            "Mega-CD BIOS has an invalid 68000 reset vector.", BiosRegion::Usa};
   }
 
   const bool has_sega = data[0x100] == 'S' && data[0x101] == 'E' &&
@@ -92,8 +91,7 @@ BiosValidation load_bios_file(const std::filesystem::path &path,
   file.seekg(0, std::ios::beg);
   if (!file.read(reinterpret_cast<char *>(out_bytes.data()), size)) {
     out_bytes.clear();
-    return {false, "bios.invalid",
-            "Failed to read Mega-CD BIOS file bytes.",
+    return {false, "bios.invalid", "Failed to read Mega-CD BIOS file bytes.",
             BiosRegion::Usa};
   }
 

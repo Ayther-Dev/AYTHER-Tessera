@@ -29,12 +29,11 @@ void McdSystem::wire_subsystems() {
   md_.bus().attach_mcd(this);
   cd_.attach_disc(&disc_);
 
-  ga_.set_pcm_hooks(
-      [this](std::uint32_t off) { return pcm_.read(off); },
-      [this](std::uint32_t off, std::uint8_t v) {
-        pcm_.write(off, v, logical_tick(),
-                   static_cast<std::uint32_t>(md_.frame()), 0);
-      });
+  ga_.set_pcm_hooks([this](std::uint32_t off) { return pcm_.read(off); },
+                    [this](std::uint32_t off, std::uint8_t v) {
+                      pcm_.write(off, v, logical_tick(),
+                                 static_cast<std::uint32_t>(md_.frame()), 0);
+                    });
 
   ga_.set_buram_hooks(
       [this](std::uint32_t off) { return buram_.read_internal(off); },
@@ -42,16 +41,16 @@ void McdSystem::wire_subsystems() {
         buram_.write_internal(off, v);
       });
 
-  ga_.set_pcm_dma_sink([this](std::uint32_t dst_addr,
-                              std::span<const std::uint16_t> words) {
-    auto ram = pcm_.wave_ram_mut();
-    std::uint32_t addr = dst_addr & 0xFFFFU;
-    for (const std::uint16_t w : words) {
-      ram[addr] = static_cast<std::uint8_t>(w >> 8);
-      ram[(addr + 1U) & 0xFFFFU] = static_cast<std::uint8_t>(w & 0xFFU);
-      addr = (addr + 2U) & 0xFFFFU;
-    }
-  });
+  ga_.set_pcm_dma_sink(
+      [this](std::uint32_t dst_addr, std::span<const std::uint16_t> words) {
+        auto ram = pcm_.wave_ram_mut();
+        std::uint32_t addr = dst_addr & 0xFFFFU;
+        for (const std::uint16_t w : words) {
+          ram[addr] = static_cast<std::uint8_t>(w >> 8);
+          ram[(addr + 1U) & 0xFFFFU] = static_cast<std::uint8_t>(w & 0xFFU);
+          addr = (addr + 2U) & 0xFFFFU;
+        }
+      });
 
   ga_.set_cdd_hooks(
       [this](std::uint32_t reg_off) { return cd_.read_reg(reg_off); },

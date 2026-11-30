@@ -25,14 +25,14 @@ void lba_to_msf(std::uint32_t lba, std::uint8_t &m, std::uint8_t &s,
 
 std::uint32_t msf_to_lba(std::uint8_t m, std::uint8_t s,
                          std::uint8_t f) noexcept {
-  const std::uint32_t total = (static_cast<std::uint32_t>(m) * 60U + s) * 75U + f;
+  const std::uint32_t total =
+      (static_cast<std::uint32_t>(m) * 60U + s) * 75U + f;
   return total >= 150U ? (total - 150U) : 0U;
 }
 
 std::uint32_t pack_rgba(std::uint8_t r, std::uint8_t g, std::uint8_t b,
                         std::uint8_t a = 255) noexcept {
-  return static_cast<std::uint32_t>(r) |
-         (static_cast<std::uint32_t>(g) << 8) |
+  return static_cast<std::uint32_t>(r) | (static_cast<std::uint32_t>(g) << 8) |
          (static_cast<std::uint32_t>(b) << 16) |
          (static_cast<std::uint32_t>(a) << 24);
 }
@@ -95,13 +95,13 @@ void CdgDecoder::feed_packet(std::span<const std::uint8_t, 24> pkt) {
         const bool bit = ((row_bits >> (5U - x)) & 1U) != 0U;
         const std::uint8_t c = bit ? col1 : col0;
         const std::size_t idx = static_cast<std::size_t>(py) * kWidth + px;
-        screen_[idx] = is_xor ? static_cast<std::uint8_t>((screen_[idx] ^ c) & 0x0FU)
-                              : c;
+        screen_[idx] =
+            is_xor ? static_cast<std::uint8_t>((screen_[idx] ^ c) & 0x0FU) : c;
       }
     }
     break;
   }
-  case 20: // Scroll Preset
+  case 20:   // Scroll Preset
   case 24: { // Scroll Copy
     const std::uint8_t h_cmd = (data[1] >> 4) & 0x03U;
     const std::uint8_t v_cmd = (data[2] >> 4) & 0x03U;
@@ -122,13 +122,12 @@ void CdgDecoder::feed_packet(std::span<const std::uint8_t, 24> pkt) {
       const std::uint8_t hi = data[i * 2] & 0x3FU;
       const std::uint8_t lo = data[i * 2 + 1] & 0x3FU;
       const std::uint8_t r4 = (hi >> 2) & 0x0FU;
-      const std::uint8_t g4 = static_cast<std::uint8_t>(((hi & 0x03U) << 2) |
-                                                        ((lo >> 4) & 0x03U));
+      const std::uint8_t g4 =
+          static_cast<std::uint8_t>(((hi & 0x03U) << 2) | ((lo >> 4) & 0x03U));
       const std::uint8_t b4 = lo & 0x0FU;
-      palette_[base + i] = pack_rgba(
-          static_cast<std::uint8_t>(r4 * 17U),
-          static_cast<std::uint8_t>(g4 * 17U),
-          static_cast<std::uint8_t>(b4 * 17U));
+      palette_[base + i] = pack_rgba(static_cast<std::uint8_t>(r4 * 17U),
+                                     static_cast<std::uint8_t>(g4 * 17U),
+                                     static_cast<std::uint8_t>(b4 * 17U));
     }
     break;
   }
@@ -172,8 +171,8 @@ void CdgDecoder::load(md::StateReader &r) {
 }
 
 void CdDrive::reset() {
-  status_ = disc_ && disc_->is_loaded() ? DriveStatus::Stopped
-                                         : DriveStatus::NoDisc;
+  status_ =
+      disc_ && disc_->is_loaded() ? DriveStatus::Stopped : DriveStatus::NoDisc;
   current_lba_ = 0;
   sector_accum_ = 0;
   reg_fader_ = 0x0400;
@@ -215,7 +214,8 @@ void CdDrive::write_reg(std::uint32_t reg_off, std::uint16_t val,
     return;
   }
   if (reg_off == 0x36U) {
-    const bool hock_edge = ((reg_ctrl_ & 0x0004U) == 0U) && ((val & 0x0004U) != 0U);
+    const bool hock_edge =
+        ((reg_ctrl_ & 0x0004U) == 0U) && ((val & 0x0004U) != 0U);
     reg_ctrl_ = val;
     if (hock_edge) {
       execute_cdd_command(ga);
@@ -258,7 +258,8 @@ void CdDrive::execute_cdd_command(GateArray & /*ga*/) {
     return;
   }
 
-  const std::uint8_t cmd = static_cast<std::uint8_t>((cdd_cmd_[0] >> 8) & 0x0FU);
+  const std::uint8_t cmd =
+      static_cast<std::uint8_t>((cdd_cmd_[0] >> 8) & 0x0FU);
   switch (cmd) {
   case 0x00: // Drive Status
     update_status_playing();
@@ -292,18 +293,18 @@ void CdDrive::execute_cdd_command(GateArray & /*ga*/) {
   }
   case 0x03:   // Play
   case 0x04: { // Seek
-    const std::uint8_t m = static_cast<std::uint8_t>(
-        from_bcd(static_cast<std::uint8_t>(((cdd_cmd_[1] >> 8) & 0x0FU) * 16U +
-                                           (cdd_cmd_[1] & 0x0FU))));
-    const std::uint8_t s = static_cast<std::uint8_t>(
-        from_bcd(static_cast<std::uint8_t>(((cdd_cmd_[2] >> 8) & 0x0FU) * 16U +
-                                           (cdd_cmd_[2] & 0x0FU))));
-    const std::uint8_t f = static_cast<std::uint8_t>(
-        from_bcd(static_cast<std::uint8_t>(((cdd_cmd_[3] >> 8) & 0x0FU) * 16U +
-                                           (cdd_cmd_[3] & 0x0FU))));
-    current_lba_ = std::min(msf_to_lba(m, s, f),
-                            disc_->total_sectors() > 0 ? disc_->total_sectors() - 1
-                                                       : 0U);
+    const std::uint8_t m =
+        static_cast<std::uint8_t>(from_bcd(static_cast<std::uint8_t>(
+            ((cdd_cmd_[1] >> 8) & 0x0FU) * 16U + (cdd_cmd_[1] & 0x0FU))));
+    const std::uint8_t s =
+        static_cast<std::uint8_t>(from_bcd(static_cast<std::uint8_t>(
+            ((cdd_cmd_[2] >> 8) & 0x0FU) * 16U + (cdd_cmd_[2] & 0x0FU))));
+    const std::uint8_t f =
+        static_cast<std::uint8_t>(from_bcd(static_cast<std::uint8_t>(
+            ((cdd_cmd_[3] >> 8) & 0x0FU) * 16U + (cdd_cmd_[3] & 0x0FU))));
+    current_lba_ =
+        std::min(msf_to_lba(m, s, f),
+                 disc_->total_sectors() > 0 ? disc_->total_sectors() - 1 : 0U);
     status_ = (cmd == 0x03) ? DriveStatus::Playing : DriveStatus::Paused;
     cdda_pos_ = kSamplesPerSector;
     read_current_sector_audio();
@@ -411,9 +412,8 @@ void CdDrive::step_frame(GateArray &ga, std::span<std::int16_t> out_stereo,
       const std::int32_t sr =
           (static_cast<std::int32_t>(cdda_sector_pcm_[idx + 1]) * fader_gain) >>
           10;
-      out_stereo[f * 2] = static_cast<std::int16_t>(
-          std::clamp(static_cast<std::int32_t>(out_stereo[f * 2]) + sl, -32768,
-                     32767));
+      out_stereo[f * 2] = static_cast<std::int16_t>(std::clamp(
+          static_cast<std::int32_t>(out_stereo[f * 2]) + sl, -32768, 32767));
       out_stereo[f * 2 + 1] = static_cast<std::int16_t>(
           std::clamp(static_cast<std::int32_t>(out_stereo[f * 2 + 1]) + sr,
                      -32768, 32767));

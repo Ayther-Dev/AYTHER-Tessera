@@ -12,9 +12,7 @@ BuRam::BuRam(std::size_t cart_size)
   format_internal();
 }
 
-void BuRam::reset() {
-  cart_write_protect_ = true;
-}
+void BuRam::reset() { cart_write_protect_ = true; }
 
 void BuRam::format_internal() {
   std::fill(internal_ram_.begin(), internal_ram_.end(), std::uint8_t{0});

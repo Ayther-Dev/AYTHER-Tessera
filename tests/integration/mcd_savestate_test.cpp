@@ -44,9 +44,11 @@ tessera::mcd::DiscImage make_synth_disc() {
 
 } // namespace
 
-TEST_CASE("Mega-CD savestate restores full state deterministically across instances") {
+TEST_CASE("Mega-CD savestate restores full state deterministically across "
+          "instances") {
   const auto bios = make_synth_bios();
-  const auto cfg = tessera::md::MachineConfig::for_region(tessera::md::Region::usa);
+  const auto cfg =
+      tessera::md::MachineConfig::for_region(tessera::md::Region::usa);
 
   tessera::mcd::McdSystem sys_a(bios, make_synth_disc(), cfg);
 
@@ -90,7 +92,8 @@ TEST_CASE("Mega-CD savestate restores full state deterministically across instan
   CHECK(sys_b.gate_array().sub_comm_stat(0) == 0x5678U);
 }
 
-TEST_CASE("Mega-CD C ABI rejects missing or invalid BIOS with explicit status") {
+TEST_CASE(
+    "Mega-CD C ABI rejects missing or invalid BIOS with explicit status") {
   std::vector<std::uint8_t> iso(2048 * 2, 0);
   const std::string hdr = "SEGADISCSYSTEM  BIOSCHECK";
   std::copy(hdr.begin(), hdr.end(), iso.begin());
@@ -112,9 +115,9 @@ TEST_CASE("Mega-CD C ABI rejects missing or invalid BIOS with explicit status") 
   REQUIRE(tessera_session_config_build_v1(&cfg, {nullptr, 0}, &req, &ctx) ==
           TESSERA_BUFFER_TOO_SMALL);
   std::vector<std::uint8_t> cfg_bytes(req);
-  REQUIRE(tessera_session_config_build_v1(
-              &cfg, {cfg_bytes.data(), cfg_bytes.size()}, &req, &ctx) ==
-          TESSERA_OK);
+  REQUIRE(tessera_session_config_build_v1(&cfg,
+                                          {cfg_bytes.data(), cfg_bytes.size()},
+                                          &req, &ctx) == TESSERA_OK);
 
   tessera_session_create_info_v1 info{};
   info.header = {sizeof(info), TESSERA_ABI_MAJOR, 0};

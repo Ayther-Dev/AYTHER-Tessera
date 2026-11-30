@@ -70,8 +70,7 @@ public:
   }
 
   /// Finds the track containing `lba`, or nullptr if out of range.
-  [[nodiscard]] const DiscTrack *
-  find_track(std::uint32_t lba) const noexcept;
+  [[nodiscard]] const DiscTrack *find_track(std::uint32_t lba) const noexcept;
 
   /// Reads 2048 bytes of user data for a data sector at `lba`.
   [[nodiscard]] bool read_sector_2048(std::uint32_t lba,
@@ -82,9 +81,8 @@ public:
                                       std::span<std::uint8_t, 2352> out) const;
 
   /// Reads 96 bytes of R-W subchannel data for `lba` (zero-filled if absent).
-  [[nodiscard]] bool
-  read_subchannel_rw(std::uint32_t lba,
-                     std::span<std::uint8_t, 96> out) const;
+  [[nodiscard]] bool read_subchannel_rw(std::uint32_t lba,
+                                        std::span<std::uint8_t, 96> out) const;
 
   /// Checks whether sector 0 contains a valid Sega CD / Mega-CD header.
   [[nodiscard]] bool has_sega_cd_header() const;

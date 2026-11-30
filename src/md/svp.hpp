@@ -9,7 +9,8 @@
 
 namespace tessera::md {
 
-/// Samsung SSP1601 coprocessor (SVP) used by Virtua Racing (spec 008, TP-501.3).
+/// Samsung SSP1601 coprocessor (SVP) used by Virtua Racing (spec 008,
+/// TP-501.3).
 class Svp {
 public:
   static constexpr std::size_t kIramWords = 1024;   // 2 KiB
@@ -22,7 +23,9 @@ public:
   void reset();
 
   [[nodiscard]] bool present() const noexcept { return present_; }
-  [[nodiscard]] bool halted() const noexcept { return (status_ & 0x0001U) != 0U; }
+  [[nodiscard]] bool halted() const noexcept {
+    return (status_ & 0x0001U) != 0U;
+  }
 
   /// Executes `cycles` of the SSP1601 DSP (~23 MHz).
   void run_cycles(int cycles);
@@ -69,9 +72,9 @@ private:
   std::uint16_t pc_{0x0400}; // $0400..$FFFF maps into cart ROM; <$0400 is IRAM
   std::uint16_t x_{0};
   std::uint16_t y_{0};
-  std::uint32_t acc_{0};     // 32-bit accumulator: A = acc >> 16, AL = acc & 0xFFFF
-  std::uint32_t prod_{0};    // 32-bit multiplier product P = X * Y
-  std::uint16_t st_{0};      // Status / flags (Z, N, C, V, RPL, etc.)
+  std::uint32_t acc_{0}; // 32-bit accumulator: A = acc >> 16, AL = acc & 0xFFFF
+  std::uint32_t prod_{0}; // 32-bit multiplier product P = X * Y
+  std::uint16_t st_{0};   // Status / flags (Z, N, C, V, RPL, etc.)
   std::array<std::uint16_t, 6> stack_{};
   std::uint8_t sp_{0};
   std::array<std::uint8_t, 8> r_{}; // r0..r2 (RAM0), r4..r6 (RAM1)

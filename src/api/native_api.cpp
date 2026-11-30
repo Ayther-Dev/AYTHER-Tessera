@@ -428,8 +428,8 @@ tessera_status TESSERA_CALL tessera_controls_submit_v1(
       }
     }
     require(!s->pending, TESSERA_CONTROL_PENDING);
-    s->pending = Pending{in->id, in->epoch, in->frame, regions, events,
-                         std::move(session_controls)};
+    s->pending = Pending{in->id,  in->epoch, in->frame,
+                         regions, events,    std::move(session_controls)};
     return TESSERA_OK;
   });
 }

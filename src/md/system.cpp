@@ -159,7 +159,7 @@ System::System(std::vector<std::uint8_t> rom, const MachineConfig &config)
   if (sc.svp)
     svp_.init(bus_.rom());
   if (is_pico_rom(bus_.rom()))
-    pico_.init(bus_.rom(), config_.region == Region::japan   ? 0x00U
+    pico_.init(bus_.rom(), config_.region == Region::japan    ? 0x00U
                            : config_.region == Region::europe ? 0x60U
                                                               : 0x20U);
   if (sc.unlicensed != UnlicensedKind::none)
@@ -688,8 +688,7 @@ std::uint8_t System::io_read_pad(unsigned port,
     in = static_cast<std::uint8_t>(
         ((pressed & kPadZ) ? 0 : 0x01) | ((pressed & kPadY) ? 0 : 0x02) |
         ((pressed & kPadX) ? 0 : 0x04) | ((pressed & kPadMode) ? 0 : 0x08) |
-        ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) |
-        0x40);
+        ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) | 0x40);
   } else if (six && !th && phase >= 2 && phase <= 3) {
     in = static_cast<std::uint8_t>((phase == 2 ? 0x00 : 0x0F) |
                                    ((pressed & kPadA) ? 0 : 0x10) |
@@ -697,9 +696,8 @@ std::uint8_t System::io_read_pad(unsigned port,
   } else if (th) { // C B right left down up
     in = static_cast<std::uint8_t>(
         ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
-        ((pressed & kPadLeft) ? 0 : 0x04) |
-        ((pressed & kPadRight) ? 0 : 0x08) | ((pressed & kPadB) ? 0 : 0x10) |
-        ((pressed & kPadC) ? 0 : 0x20) | 0x40);
+        ((pressed & kPadLeft) ? 0 : 0x04) | ((pressed & kPadRight) ? 0 : 0x08) |
+        ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) | 0x40);
   } else { // start A 0 0 down up
     in = static_cast<std::uint8_t>(
         ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
@@ -822,7 +820,8 @@ std::uint8_t System::io_read_lightgun(unsigned port) noexcept {
     // Menacer: active-high buttons on D0..D3 (Trigger, B, C, Start).
     in = static_cast<std::uint8_t>(0x40U | (gun.buttons & 0x0FU));
   } else {
-    // Konami Justifier: when TL=0 or TH=0, ID=0 and active-low Trigger(0)/Start(1).
+    // Konami Justifier: when TL=0 or TH=0, ID=0 and active-low
+    // Trigger(0)/Start(1).
     const bool tl = ((ctrl & 0x10U) != 0) ? ((out & 0x10U) != 0) : true;
     const bool th = ((ctrl & 0x40U) != 0) ? ((out & 0x40U) != 0) : true;
     if (!tl || !th) {

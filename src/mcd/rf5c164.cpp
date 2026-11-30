@@ -126,9 +126,8 @@ void Rf5c164::write(std::uint32_t offset, std::uint8_t val,
       if (!was_on && now_on) {
         c.active = true;
         c.addr = static_cast<std::uint32_t>(c.st) << 19;
-        const std::uint32_t ev_reg =
-            static_cast<std::uint32_t>(c.st) |
-            (static_cast<std::uint32_t>(c.ls) << 8);
+        const std::uint32_t ev_reg = static_cast<std::uint32_t>(c.st) |
+                                     (static_cast<std::uint32_t>(c.ls) << 8);
         const std::uint32_t ev_data =
             static_cast<std::uint32_t>(c.fd) |
             (static_cast<std::uint32_t>(c.env) << 16) |
@@ -137,9 +136,8 @@ void Rf5c164::write(std::uint32_t offset, std::uint8_t val,
                    t_frame, t_cycles);
       } else if (was_on && !now_on) {
         c.active = false;
-        const std::uint32_t ev_reg =
-            static_cast<std::uint32_t>(c.st) |
-            (static_cast<std::uint32_t>(c.ls) << 8);
+        const std::uint32_t ev_reg = static_cast<std::uint32_t>(c.st) |
+                                     (static_cast<std::uint32_t>(c.ls) << 8);
         emit_event(md::AudioEventType::note_off, i, ev_reg, 0, t_global,
                    t_frame, t_cycles);
       }
@@ -162,7 +160,8 @@ void Rf5c164::step_one_chip_sample(std::int32_t &out_l, std::int32_t &out_r) {
     if (!ch.active) {
       continue;
     }
-    const std::uint16_t ram_idx = static_cast<std::uint16_t>((ch.addr >> 11) & 0xFFFFU);
+    const std::uint16_t ram_idx =
+        static_cast<std::uint16_t>((ch.addr >> 11) & 0xFFFFU);
     const std::uint8_t raw = wave_ram_[ram_idx];
     if (raw == 0xFFU) {
       ch.addr = static_cast<std::uint32_t>(ch.ls) << 11;
@@ -171,12 +170,14 @@ void Rf5c164::step_one_chip_sample(std::int32_t &out_l, std::int32_t &out_r) {
 
     const std::int32_t mag = static_cast<std::int32_t>(raw & 0x7FU);
     const std::int32_t signed_pcm = (raw & 0x80U) ? mag : -mag;
-    const std::int32_t env_scaled = signed_pcm * static_cast<std::int32_t>(ch.env);
+    const std::int32_t env_scaled =
+        signed_pcm * static_cast<std::int32_t>(ch.env);
 
     const bool muted = ((mute_mask_ >> (10U + i)) & 1U) != 0U;
     if (!muted) {
       const std::int32_t pan_l = static_cast<std::int32_t>(ch.pan & 0x0FU);
-      const std::int32_t pan_r = static_cast<std::int32_t>((ch.pan >> 4) & 0x0FU);
+      const std::int32_t pan_r =
+          static_cast<std::int32_t>((ch.pan >> 4) & 0x0FU);
       out_l += (env_scaled * pan_l) >> 6;
       out_r += (env_scaled * pan_r) >> 6;
     }
@@ -197,9 +198,8 @@ void Rf5c164::render_stereo(std::span<std::int16_t> out_stereo,
       resample_accum_ -= out_rate_hz;
       step_one_chip_sample(last_l_, last_r_);
     }
-    const std::int32_t mix_l =
-        std::clamp(static_cast<std::int32_t>(out_stereo[f * 2]) + last_l_,
-                   -32768, 32767);
+    const std::int32_t mix_l = std::clamp(
+        static_cast<std::int32_t>(out_stereo[f * 2]) + last_l_, -32768, 32767);
     const std::int32_t mix_r =
         std::clamp(static_cast<std::int32_t>(out_stereo[f * 2 + 1]) + last_r_,
                    -32768, 32767);

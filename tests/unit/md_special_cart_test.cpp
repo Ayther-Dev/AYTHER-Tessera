@@ -285,7 +285,8 @@ TEST_CASE("Lock-On Sonic & Knuckles + Sonic 2 UPMEM and Sonic 3 mapping") {
   CHECK(bus.read8(0x300000) == 0x77);
 }
 
-TEST_CASE("detect_special_cart identifies I2C, SPI and Microwire EEPROMs by serial") {
+TEST_CASE(
+    "detect_special_cart identifies I2C, SPI and Microwire EEPROMs by serial") {
   auto make_rom_with_serial = [](std::string_view serial) {
     std::vector<std::uint8_t> rom(0x200, 0);
     std::copy(serial.begin(), serial.end(), rom.begin() + 0x180);
@@ -305,7 +306,8 @@ TEST_CASE("detect_special_cart identifies I2C, SPI and Microwire EEPROMs by seri
   CHECK(mw.jcart == true);
 }
 
-TEST_CASE("SVP SSP1601 executes instructions, updates DRAM, XST and savestate") {
+TEST_CASE(
+    "SVP SSP1601 executes instructions, updates DRAM, XST and savestate") {
   std::vector<std::uint8_t> rom(0x2000, 0x00);
   const std::string vr_serial = "GM MK-1229 -00";
   std::copy(vr_serial.begin(), vr_serial.end(), rom.begin() + 0x180);
@@ -320,31 +322,36 @@ TEST_CASE("SVP SSP1601 executes instructions, updates DRAM, XST and savestate") 
   //   ld X, #0x0010      (0x1210 -> hi=0x09, d=1 -> 0x1210, imm 0x0010)
   //   ld Y, #0x0020      (0x1220, imm 0x0020)
   //   mld                (0x9800 -> hi=0x4C)
-  //   mpya               (0x9400 -> hi=0x4A) -> A += 0x10 * 0x20 * 2 = 0x0400 (in AL, P>>16 = 0)
-  //   ld X, #0x0100      (0x1210, imm 0x0100)
-  //   ld Y, #0x0100      (0x1220, imm 0x0100) -> P = 0x20000 -> P>>16 = 2
-  //   mpya               (0x9400) -> A_hi = 2
-  //   ld PMC, #0x0008    (0x12E0, imm 0x0008)
-  //   ld PMC, #0x0000    (0x12E0, imm 0x0000) -> PMC addr = 8
-  //   ld PM0, A          (0x1283 -> hi=0x00, d=8, s=3 -> 0x0083) -> DRAM[8] = 2
-  //   ld XST, #0xCAFE    (0x12D0, imm 0xCAFE)
-  //   halt               (0xFC00 -> hi=0x7E)
+  //   mpya               (0x9400 -> hi=0x4A) -> A += 0x10 * 0x20 * 2 = 0x0400
+  //   (in AL, P>>16 = 0) ld X, #0x0100      (0x1210, imm 0x0100) ld Y, #0x0100
+  //   (0x1220, imm 0x0100) -> P = 0x20000 -> P>>16 = 2 mpya (0x9400) -> A_hi =
+  //   2 ld PMC, #0x0008    (0x12E0, imm 0x0008) ld PMC, #0x0000    (0x12E0, imm
+  //   0x0000) -> PMC addr = 8 ld PM0, A          (0x1283 -> hi=0x00, d=8, s=3
+  //   -> 0x0083) -> DRAM[8] = 2 ld XST, #0xCAFE    (0x12D0, imm 0xCAFE) halt
+  //   (0xFC00 -> hi=0x7E)
   auto put_rom_word = [&](std::size_t word_addr, std::uint16_t w) {
     rom[word_addr * 2] = static_cast<std::uint8_t>(w >> 8);
     rom[word_addr * 2 + 1] = static_cast<std::uint8_t>(w & 0xFFU);
   };
   std::size_t p = 0x0400;
-  put_rom_word(p++, 0x1210); put_rom_word(p++, 0x0010);
-  put_rom_word(p++, 0x1220); put_rom_word(p++, 0x0020);
+  put_rom_word(p++, 0x1210);
+  put_rom_word(p++, 0x0010);
+  put_rom_word(p++, 0x1220);
+  put_rom_word(p++, 0x0020);
   put_rom_word(p++, 0x9800);
   put_rom_word(p++, 0x9400);
-  put_rom_word(p++, 0x1210); put_rom_word(p++, 0x0100);
-  put_rom_word(p++, 0x1220); put_rom_word(p++, 0x0100);
+  put_rom_word(p++, 0x1210);
+  put_rom_word(p++, 0x0100);
+  put_rom_word(p++, 0x1220);
+  put_rom_word(p++, 0x0100);
   put_rom_word(p++, 0x9400);
-  put_rom_word(p++, 0x12E0); put_rom_word(p++, 0x0008);
-  put_rom_word(p++, 0x12E0); put_rom_word(p++, 0x0000);
+  put_rom_word(p++, 0x12E0);
+  put_rom_word(p++, 0x0008);
+  put_rom_word(p++, 0x12E0);
+  put_rom_word(p++, 0x0000);
   put_rom_word(p++, 0x0083);
-  put_rom_word(p++, 0x12D0); put_rom_word(p++, 0xCAFE);
+  put_rom_word(p++, 0x12D0);
+  put_rom_word(p++, 0xCAFE);
   put_rom_word(p++, 0xFC00);
 
   svp.run_cycles(64);
@@ -368,17 +375,28 @@ TEST_CASE("SVP SSP1601 executes instructions, updates DRAM, XST and savestate") 
   CHECK(restored.halted());
 }
 
-TEST_CASE("J-Cart exposes 4 controller ports via NativeBackend and apply_input") {
+TEST_CASE(
+    "J-Cart exposes 4 controller ports via NativeBackend and apply_input") {
   std::vector<std::uint8_t> rom(0x2000, 0x00);
   const std::string sega = "SEGA MEGA DRIVE ";
   std::copy(sega.begin(), sega.end(), rom.begin() + 0x100);
   const std::string serial = "GM T-120066 -00";
   std::copy(serial.begin(), serial.end(), rom.begin() + 0x180);
   // Minimal 68k vectors: SP=$00FFFE00, PC=$00000200, BRA.S -2 at $0200
-  rom[0] = 0x00; rom[1] = 0xFF; rom[2] = 0xFE; rom[3] = 0x00;
-  rom[4] = 0x00; rom[5] = 0x00; rom[6] = 0x02; rom[7] = 0x00;
-  rom[0x1A4] = 0x00; rom[0x1A5] = 0x00; rom[0x1A6] = 0x1F; rom[0x1A7] = 0xFF;
-  rom[0x200] = 0x60; rom[0x201] = 0xFE;
+  rom[0] = 0x00;
+  rom[1] = 0xFF;
+  rom[2] = 0xFE;
+  rom[3] = 0x00;
+  rom[4] = 0x00;
+  rom[5] = 0x00;
+  rom[6] = 0x02;
+  rom[7] = 0x00;
+  rom[0x1A4] = 0x00;
+  rom[0x1A5] = 0x00;
+  rom[0x1A6] = 0x1F;
+  rom[0x1A7] = 0xFF;
+  rom[0x200] = 0x60;
+  rom[0x201] = 0xFE;
 
   std::vector<std::uint8_t> mem(65536, 0);
   auto backend = tessera::md::make_backend(
@@ -395,7 +413,8 @@ TEST_CASE("J-Cart exposes 4 controller ports via NativeBackend and apply_input")
   CHECK(backend->latched_inputs()[3 * tessera::kPadControls + 0] == 1);
 }
 
-TEST_CASE("detect_special_cart identifies Sonic & Knuckles Lock-On and FlashCart programs") {
+TEST_CASE("detect_special_cart identifies Sonic & Knuckles Lock-On and "
+          "FlashCart programs") {
   std::vector<std::uint8_t> sk_rom(0x2000, 0x00);
   const std::string sega = "SEGA MEGA DRIVE ";
   std::copy(sega.begin(), sega.end(), sk_rom.begin() + 0x100);
@@ -413,7 +432,8 @@ TEST_CASE("detect_special_cart identifies Sonic & Knuckles Lock-On and FlashCart
   CHECK(sys.bus().read8(0x200000U) == 0x5AU);
 }
 
-TEST_CASE("UnlicensedMapper table supports Realtec, Radica, SquirrelKing, TopFighter and savestate") {
+TEST_CASE("UnlicensedMapper table supports Realtec, Radica, SquirrelKing, "
+          "TopFighter and savestate") {
   auto make_unlicensed_rom = [](std::string_view title) {
     std::vector<std::uint8_t> rom(0x80000, 0x00);
     std::copy(title.begin(), title.end(), rom.begin() + 0x120);

@@ -11,25 +11,27 @@
 namespace {
 
 void write_pcm_reg(tessera::mcd::Rf5c164 &pcm, std::uint32_t reg_idx,
-                   std::uint8_t val, std::uint64_t tg = 0,
-                   std::uint32_t tf = 0, std::uint32_t tc = 0) {
+                   std::uint8_t val, std::uint64_t tg = 0, std::uint32_t tf = 0,
+                   std::uint32_t tc = 0) {
   pcm.write(reg_idx * 2 + 1, val, tg, tf, tc);
 }
 
 } // namespace
 
-TEST_CASE("RF5C164 renders all 8 channels, loops on 0xFF and emits schema-2 events") {
+TEST_CASE(
+    "RF5C164 renders all 8 channels, loops on 0xFF and emits schema-2 events") {
   tessera::mcd::Rf5c164 pcm;
 
-  // Write a positive PCM sample (0xC0 -> sign=1, mag=0x40) in bank 0 ($0000..$00FF)
-  // and loop terminator 0xFF at $0100.
+  // Write a positive PCM sample (0xC0 -> sign=1, mag=0x40) in bank 0
+  // ($0000..$00FF) and loop terminator 0xFF at $0100.
   write_pcm_reg(pcm, 7, 0x80); // EN=1, MOD=0, bank 0
   for (std::uint32_t i = 0; i < 64; ++i) {
     pcm.write(0x2000 + i * 2 + 1, 0xC0);
   }
   pcm.write(0x2000 + 64 * 2 + 1, 0xFF);
 
-  // Configure all 8 channels with ST=0, LS=0, FD=0x0800 (1.0x), ENV=0x80, PAN=0xFF.
+  // Configure all 8 channels with ST=0, LS=0, FD=0x0800 (1.0x), ENV=0x80,
+  // PAN=0xFF.
   for (std::uint8_t ch = 0; ch < 8; ++ch) {
     write_pcm_reg(pcm, 7, static_cast<std::uint8_t>(0xC0U | ch));
     write_pcm_reg(pcm, 0, 0x80); // ENV
@@ -58,8 +60,8 @@ TEST_CASE("RF5C164 renders all 8 channels, loops on 0xFF and emits schema-2 even
 
   std::vector<std::int16_t> out(800 * 2, 0);
   pcm.render_stereo(out, 48000);
-  const bool has_signal =
-      std::any_of(out.begin(), out.end(), [](std::int16_t s) { return s != 0; });
+  const bool has_signal = std::any_of(out.begin(), out.end(),
+                                      [](std::int16_t s) { return s != 0; });
   CHECK(has_signal);
 
   // Disable channel 0 -> NOTE_OFF emitted.
@@ -71,7 +73,8 @@ TEST_CASE("RF5C164 renders all 8 channels, loops on 0xFF and emits schema-2 even
   CHECK(off_events[0].channel == 0);
 }
 
-TEST_CASE("RF5C164 AUDIO_MUTE bits 10..17 silence only mix without altering state") {
+TEST_CASE(
+    "RF5C164 AUDIO_MUTE bits 10..17 silence only mix without altering state") {
   auto run_pcm = [](std::uint32_t mute_mask) {
     tessera::mcd::Rf5c164 pcm;
     write_pcm_reg(pcm, 7, 0x80);

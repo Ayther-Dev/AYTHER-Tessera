@@ -145,7 +145,7 @@ private:
   std::vector<std::uint8_t> prg_ram_;
   std::vector<std::uint8_t> word_ram_;
 
-  std::uint16_t reg_reset_{0x0002}; // SBRQ=1, SRES=0 at power-on
+  std::uint16_t reg_reset_{0x0002};    // SBRQ=1, SRES=0 at power-on
   std::uint16_t reg_mem_mode_{0x0001}; // RET=1 (Main owns Word-RAM in 2M)
   std::uint16_t reg_cdc_mode_{0};
   std::uint16_t reg_hint_vector_{0xFFFF};

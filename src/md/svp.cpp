@@ -225,8 +225,8 @@ void Svp::step_one() {
   }
   case 0x02: { // ld d, (ri)
     const std::uint8_t d = static_cast<std::uint8_t>((op >> 4) & 0x0FU);
-    const std::uint8_t ri = static_cast<std::uint8_t>((op & 0x0FU) |
-                                                      ((op >> 4) & 0x10U));
+    const std::uint8_t ri =
+        static_cast<std::uint8_t>((op & 0x0FU) | ((op >> 4) & 0x10U));
     write_reg(d, read_ram_ptr(ri));
     break;
   }
@@ -369,7 +369,8 @@ void Svp::write16(std::uint32_t address, std::uint16_t value) noexcept {
     return;
   }
   if (a == 0xA15004U) {
-    status_ = static_cast<std::uint16_t>((status_ & ~0x0001U) | (value & 0x0001U));
+    status_ =
+        static_cast<std::uint16_t>((status_ & ~0x0001U) | (value & 0x0001U));
   }
 }
 

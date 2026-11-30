@@ -45,7 +45,8 @@ public:
     return md::master_hz(md_.config().standard);
   }
 
-  [[nodiscard]] const std::vector<std::uint32_t> &frame_pixels() const noexcept {
+  [[nodiscard]] const std::vector<std::uint32_t> &
+  frame_pixels() const noexcept {
     return md_.renderer().frame();
   }
   [[nodiscard]] std::uint32_t width() const noexcept {

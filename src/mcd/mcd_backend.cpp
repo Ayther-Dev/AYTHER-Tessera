@@ -18,8 +18,7 @@ namespace {
 class McdBackend final : public IEmulatedSystem {
 public:
   McdBackend(std::vector<std::uint8_t> bios, DiscImage disc,
-             md::MachineConfig cfg,
-             std::span<const std::uint8_t> initial_buram)
+             md::MachineConfig cfg, std::span<const std::uint8_t> initial_buram)
       : sys_(std::move(bios), std::move(disc), cfg, initial_buram) {
     refresh_buffers();
   }
@@ -59,9 +58,7 @@ public:
   const InputState &latched_inputs() const noexcept override { return inputs_; }
 
   std::uint32_t frame_width() const noexcept override { return sys_.width(); }
-  std::uint32_t frame_height() const noexcept override {
-    return sys_.height();
-  }
+  std::uint32_t frame_height() const noexcept override { return sys_.height(); }
   const Bytes &pixels() const noexcept override { return pixels_; }
   const Bytes &pcm() const noexcept override { return pcm_; }
   bool original_available() const noexcept override {
@@ -134,6 +131,8 @@ make_backend(std::string_view /*id*/, wire::View content, wire::View memory) {
                                                    : TESSERA_BIOS_INVALID,
                     TESSERA_PHASE_CREATE};
     }
+    std::filesystem::path p;
+#ifdef _WIN32
     char *env_path = nullptr;
     std::size_t env_len = 0;
     if (_dupenv_s(&env_path, &env_len, "AYTHER_MCD_BIOS_PATH") != 0 ||
@@ -143,8 +142,15 @@ make_backend(std::string_view /*id*/, wire::View content, wire::View memory) {
       }
       throw Failure{TESSERA_BIOS_MISSING, TESSERA_PHASE_CREATE};
     }
-    const std::filesystem::path p(env_path);
+    p = env_path;
     std::free(env_path);
+#else
+    const char *env_path = std::getenv("AYTHER_MCD_BIOS_PATH");
+    if (!env_path || *env_path == '\0') {
+      throw Failure{TESSERA_BIOS_MISSING, TESSERA_PHASE_CREATE};
+    }
+    p = env_path;
+#endif
     const auto v = load_bios_file(p, bios_bytes);
     if (!v.ok) {
       throw Failure{v.error_code == "bios.missing" ? TESSERA_BIOS_MISSING
@@ -164,7 +170,7 @@ make_backend(std::string_view /*id*/, wire::View content, wire::View memory) {
   const auto disc_res = disc.load_from_bytes(content);
   require(disc_res.ok, TESSERA_INVALID_CONTENT, TESSERA_PHASE_CREATE);
 
-  const md::Region region = (v.region == BiosRegion::Japan)  ? md::Region::japan
+  const md::Region region = (v.region == BiosRegion::Japan) ? md::Region::japan
                             : (v.region == BiosRegion::Europe)
                                 ? md::Region::europe
                                 : md::Region::usa;

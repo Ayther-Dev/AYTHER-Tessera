@@ -73,8 +73,7 @@ public:
   bool apply_session_control(std::uint32_t id, std::uint64_t value) override {
     if (id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
         id == TESSERA_CONTROL_PERIPHERAL_PORT1) {
-      const unsigned port =
-          id == TESSERA_CONTROL_PERIPHERAL_PORT0 ? 0U : 1U;
+      const unsigned port = id == TESSERA_CONTROL_PERIPHERAL_PORT0 ? 0U : 1U;
       if (value > TESSERA_PERIPHERAL_JUSTIFIER)
         return false;
       system_->set_peripheral(port, static_cast<PeripheralType>(value));

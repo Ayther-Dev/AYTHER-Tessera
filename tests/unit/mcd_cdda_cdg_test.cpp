@@ -12,10 +12,12 @@
 #include <vector>
 
 TEST_CASE("CdDrive plays CD-DA audio track and applies fader attenuation") {
-  const auto dir = std::filesystem::temp_directory_path() / "tessera_mcd_cdda_test";
+  const auto dir =
+      std::filesystem::temp_directory_path() / "tessera_mcd_cdda_test";
   std::filesystem::create_directories(dir);
 
-  // Track 1: 2 sectors Data, Track 2: 4 sectors Audio with S16LE 0x2000/-0x2000 wave
+  // Track 1: 2 sectors Data, Track 2: 4 sectors Audio with S16LE 0x2000/-0x2000
+  // wave
   std::vector<std::uint8_t> track1(2048 * 2, 0);
   const std::string hdr = "SEGADISCSYSTEM  CDDA";
   std::copy(hdr.begin(), hdr.end(), track1.begin());
@@ -69,8 +71,8 @@ TEST_CASE("CdDrive plays CD-DA audio track and applies fader attenuation") {
 
   std::vector<std::int16_t> audio(800 * 2, 0);
   drive.step_frame(ga, audio, 48000, false);
-  const bool has_cdda =
-      std::any_of(audio.begin(), audio.end(), [](std::int16_t s) { return s != 0; });
+  const bool has_cdda = std::any_of(audio.begin(), audio.end(),
+                                    [](std::int16_t s) { return s != 0; });
   CHECK(has_cdda);
 
   // Fader = 0 silences CD-DA output.
@@ -88,7 +90,8 @@ TEST_CASE("CdgDecoder decodes color table, memory preset and tile block") {
   tessera::mcd::CdgDecoder cdg;
   cdg.reset();
 
-  // Packet 1: Load Color Table Low (instr=30) -> color 1 = bright red (R=15,G=0,B=0)
+  // Packet 1: Load Color Table Low (instr=30) -> color 1 = bright red
+  // (R=15,G=0,B=0)
   std::array<std::uint8_t, 24> pkt_pal{};
   pkt_pal[0] = 0x09;
   pkt_pal[1] = 30;
@@ -103,7 +106,8 @@ TEST_CASE("CdgDecoder decodes color table, memory preset and tile block") {
   pkt_clear[1] = 1;
   cdg.feed_packet(pkt_clear);
 
-  // Packet 3: Tile Block Normal (instr=6) at row=0, col=0, col0=0, col1=1, top row all 1s
+  // Packet 3: Tile Block Normal (instr=6) at row=0, col=0, col0=0, col1=1, top
+  // row all 1s
   std::array<std::uint8_t, 24> pkt_tile{};
   pkt_tile[0] = 0x09;
   pkt_tile[1] = 6;
@@ -118,9 +122,9 @@ TEST_CASE("CdgDecoder decodes color table, memory preset and tile block") {
   CHECK(cdg.pixel(5, 0) == 1);
   CHECK(cdg.pixel(0, 1) == 0);
 
-  std::vector<std::uint8_t> rgba(
-      tessera::mcd::CdgDecoder::kWidth * tessera::mcd::CdgDecoder::kHeight * 4,
-      0);
+  std::vector<std::uint8_t> rgba(tessera::mcd::CdgDecoder::kWidth *
+                                     tessera::mcd::CdgDecoder::kHeight * 4,
+                                 0);
   cdg.render_rgba(rgba);
   // Pixel (0,0) is red: R=255, G=0, B=0, A=255
   CHECK(rgba[0] == 255);

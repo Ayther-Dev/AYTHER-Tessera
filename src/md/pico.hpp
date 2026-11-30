@@ -20,7 +20,8 @@ public:
 
   [[nodiscard]] bool present() const noexcept { return present_; }
 
-  // Tablet pen coordinates (X: 0..380, Y: 0..239), pen_down, and book page 0..6.
+  // Tablet pen coordinates (X: 0..380, Y: 0..239), pen_down, and book page
+  // 0..6.
   void set_pen(std::uint16_t x, std::uint16_t y, bool pen_down) noexcept;
   void set_page(std::uint8_t page) noexcept;
   void set_buttons(std::uint8_t dpad_and_red) noexcept;

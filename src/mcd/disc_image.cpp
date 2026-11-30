@@ -46,8 +46,7 @@ bool has_sega_disc_signature(std::span<const std::uint8_t> sec0) noexcept {
   }
   const std::string_view text(reinterpret_cast<const char *>(sec0.data()), 16);
   return text.starts_with("SEGADISCSYSTEM") ||
-         text.starts_with("SEGABOOTDISC") ||
-         text.starts_with("SEGADATADISC");
+         text.starts_with("SEGABOOTDISC") || text.starts_with("SEGADATADISC");
 }
 
 // Minimal RFC 1951 (Deflate) + RFC 1950 (zlib) decompressor in standard C++20.
@@ -159,8 +158,7 @@ struct HuffTree {
 };
 
 bool inflate_raw(std::span<const std::uint8_t> src,
-                 std::vector<std::uint8_t> &dst,
-                 std::size_t expected_size) {
+                 std::vector<std::uint8_t> &dst, std::size_t expected_size) {
   dst.clear();
   if (expected_size > 0) {
     dst.reserve(expected_size);
@@ -199,8 +197,9 @@ bool inflate_raw(std::span<const std::uint8_t> src,
       if (br.byte_pos + len > br.src.size()) {
         return false;
       }
-      dst.insert(dst.end(), br.src.begin() + static_cast<std::ptrdiff_t>(br.byte_pos),
-                 br.src.begin() + static_cast<std::ptrdiff_t>(br.byte_pos + len));
+      dst.insert(
+          dst.end(), br.src.begin() + static_cast<std::ptrdiff_t>(br.byte_pos),
+          br.src.begin() + static_cast<std::ptrdiff_t>(br.byte_pos + len));
       br.byte_pos += len;
     } else if (btype == 1 || btype == 2) {
       HuffTree lit_tree;
@@ -237,14 +236,15 @@ bool inflate_raw(std::span<const std::uint8_t> src,
           if (!br.read_bits(3, v)) {
             return false;
           }
-          cl_lens[static_cast<std::size_t>(kCodeOrder[static_cast<std::size_t>(i)])] =
-              static_cast<int>(v);
+          cl_lens[static_cast<std::size_t>(
+              kCodeOrder[static_cast<std::size_t>(i)])] = static_cast<int>(v);
         }
         HuffTree cl_tree;
         if (!cl_tree.build(cl_lens)) {
           return false;
         }
-        std::vector<int> all_lens(static_cast<std::size_t>(num_lit + num_dist), 0);
+        std::vector<int> all_lens(static_cast<std::size_t>(num_lit + num_dist),
+                                  0);
         int idx = 0;
         while (idx < num_lit + num_dist) {
           int sym = 0;
@@ -308,24 +308,26 @@ bool inflate_raw(std::span<const std::uint8_t> src,
           }
           std::uint32_t extra = 0;
           if (kLenExtra[static_cast<std::size_t>(len_idx)] > 0 &&
-              !br.read_bits(kLenExtra[static_cast<std::size_t>(len_idx)], extra)) {
+              !br.read_bits(kLenExtra[static_cast<std::size_t>(len_idx)],
+                            extra)) {
             return false;
           }
-          const std::size_t length =
-              static_cast<std::size_t>(kLenBase[static_cast<std::size_t>(len_idx)] +
-                                       static_cast<int>(extra));
+          const std::size_t length = static_cast<std::size_t>(
+              kLenBase[static_cast<std::size_t>(len_idx)] +
+              static_cast<int>(extra));
           int dsym = 0;
           if (!dist_tree.decode(br, dsym) || dsym < 0 || dsym >= 30) {
             return false;
           }
           std::uint32_t dextra = 0;
           if (kDistExtra[static_cast<std::size_t>(dsym)] > 0 &&
-              !br.read_bits(kDistExtra[static_cast<std::size_t>(dsym)], dextra)) {
+              !br.read_bits(kDistExtra[static_cast<std::size_t>(dsym)],
+                            dextra)) {
             return false;
           }
-          const std::size_t dist =
-              static_cast<std::size_t>(kDistBase[static_cast<std::size_t>(dsym)] +
-                                       static_cast<int>(dextra));
+          const std::size_t dist = static_cast<std::size_t>(
+              kDistBase[static_cast<std::size_t>(dsym)] +
+              static_cast<int>(dextra));
           if (dist == 0 || dist > dst.size()) {
             return false;
           }
@@ -343,8 +345,7 @@ bool inflate_raw(std::span<const std::uint8_t> src,
 }
 
 bool inflate_zlib(std::span<const std::uint8_t> src,
-                  std::vector<std::uint8_t> &dst,
-                  std::size_t expected_size) {
+                  std::vector<std::uint8_t> &dst, std::size_t expected_size) {
   if (src.size() >= 2 && (src[0] & 0x0FU) == 8U &&
       (((static_cast<std::uint16_t>(src[0]) << 8) | src[1]) % 31U) == 0U) {
     const std::size_t hdr = (src[1] & 0x20U) ? 6U : 2U;
@@ -466,7 +467,8 @@ DiscLoadResult DiscImage::load_from_file(const std::filesystem::path &path) {
   const auto ext = upper_copy(path.extension().string());
   if (ext == ".CUE") {
     return load_cue_text(
-        std::string_view(reinterpret_cast<const char *>(buf.data()), buf.size()),
+        std::string_view(reinterpret_cast<const char *>(buf.data()),
+                         buf.size()),
         path.parent_path(), {});
   }
   return load_from_bytes(buf, path.filename().string());
@@ -507,9 +509,10 @@ DiscLoadResult DiscImage::load_iso_or_bin(std::span<const std::uint8_t> bytes) {
   return {true, {}, {}};
 }
 
-DiscLoadResult DiscImage::load_cue_text(std::string_view cue_text,
-                                        const std::filesystem::path &base_dir,
-                                        std::span<const std::uint8_t> inline_bin) {
+DiscLoadResult
+DiscImage::load_cue_text(std::string_view cue_text,
+                         const std::filesystem::path &base_dir,
+                         std::span<const std::uint8_t> inline_bin) {
   format_ = DiscContainerFormat::Cue;
   if (!inline_bin.empty()) {
     files_.emplace_back(inline_bin.begin(), inline_bin.end());
@@ -642,8 +645,8 @@ DiscLoadResult DiscImage::load_cue_text(std::string_view cue_text,
     if (tr.sector_count == 0 && tr.file_index < files_.size()) {
       const std::uint64_t fbytes = files_[tr.file_index].size();
       if (fbytes > tr.byte_offset) {
-        tr.sector_count = static_cast<std::uint32_t>(
-            (fbytes - tr.byte_offset) / tr.sector_size);
+        tr.sector_count = static_cast<std::uint32_t>((fbytes - tr.byte_offset) /
+                                                     tr.sector_size);
       }
     }
     if (i == 0) {
@@ -695,7 +698,8 @@ DiscLoadResult DiscImage::load_chd(std::span<const std::uint8_t> bytes) {
               "Unsupported CHD v4 compression method."};
     }
     map_offset = 108;
-    const std::size_t map_size = static_cast<std::size_t>(chd_.total_hunks) * 16;
+    const std::size_t map_size =
+        static_cast<std::size_t>(chd_.total_hunks) * 16;
     if (map_offset + map_size > bytes.size()) {
       return {false, "disc.invalid_chd", "CHD v4 hunk map is truncated."};
     }
@@ -705,7 +709,8 @@ DiscLoadResult DiscImage::load_chd(std::span<const std::uint8_t> bytes) {
       chd_.map[i].offset = be64(bytes, off);
       const std::uint32_t len_flags = be32(bytes, off + 12);
       chd_.map[i].length = len_flags & 0x00FFFFFFU;
-      const std::uint8_t type = static_cast<std::uint8_t>((len_flags >> 24) & 0x0FU);
+      const std::uint8_t type =
+          static_cast<std::uint8_t>((len_flags >> 24) & 0x0FU);
       chd_.map[i].compression = (type == 1) ? 0U : 4U; // 0=codec0, 4=none
     }
   } else {
@@ -742,7 +747,8 @@ DiscLoadResult DiscImage::load_chd(std::span<const std::uint8_t> bytes) {
     } else {
       if (map_offset + static_cast<std::uint64_t>(chd_.total_hunks) * 12 >
           bytes.size()) {
-        return {false, "disc.invalid_chd", "CHD v5 compressed map is truncated."};
+        return {false, "disc.invalid_chd",
+                "CHD v5 compressed map is truncated."};
       }
       for (std::uint32_t i = 0; i < chd_.total_hunks; ++i) {
         const std::size_t off = static_cast<std::size_t>(map_offset) + i * 12;
@@ -787,7 +793,8 @@ DiscLoadResult DiscImage::load_chd(std::span<const std::uint8_t> bytes) {
           fpos != std::string::npos) {
         std::uint32_t frames = 0;
         for (std::size_t k = fpos + 7;
-             k < meta_str.size() && std::isdigit(static_cast<unsigned char>(meta_str[k]));
+             k < meta_str.size() &&
+             std::isdigit(static_cast<unsigned char>(meta_str[k]));
              ++k) {
           frames = frames * 10U + static_cast<std::uint32_t>(meta_str[k] - '0');
         }
@@ -832,9 +839,8 @@ bool DiscImage::decompress_chd_hunk(std::uint32_t hunk_index,
   if (e.offset + e.length > chd_.raw_chd.size()) {
     return false;
   }
-  const auto src =
-      std::span<const std::uint8_t>(chd_.raw_chd).subspan(
-          static_cast<std::size_t>(e.offset), e.length);
+  const auto src = std::span<const std::uint8_t>(chd_.raw_chd)
+                       .subspan(static_cast<std::size_t>(e.offset), e.length);
 
   if (e.compression == 4) { // COMPRESSION_NONE
     out.assign(src.begin(), src.end());
@@ -873,7 +879,8 @@ bool DiscImage::read_chd_unit(std::uint32_t unit_index,
   if (!decompress_chd_hunk(hunk_idx, hunk)) {
     return false;
   }
-  const std::size_t off = static_cast<std::size_t>(unit_in_hunk) * chd_.unit_bytes;
+  const std::size_t off =
+      static_cast<std::size_t>(unit_in_hunk) * chd_.unit_bytes;
   if (off + out.size() > hunk.size()) {
     return false;
   }
@@ -966,10 +973,9 @@ bool DiscImage::read_sector_2048(std::uint32_t lba,
   if (off + tr->sector_size > f.size()) {
     return false;
   }
-  const std::size_t payload_off =
-      (tr->sector_size == 2048)              ? 0U
-      : (tr->mode == TrackMode::Mode2_2352) ? 24U
-                                            : 16U;
+  const std::size_t payload_off = (tr->sector_size == 2048)             ? 0U
+                                  : (tr->mode == TrackMode::Mode2_2352) ? 24U
+                                                                        : 16U;
   std::copy_n(f.begin() + static_cast<std::ptrdiff_t>(off + payload_off), 2048,
               out.begin());
   return true;

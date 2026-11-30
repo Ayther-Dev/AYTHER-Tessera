@@ -121,7 +121,8 @@ TEST_CASE("two chips given the same accesses give the same samples") {
   }
 }
 
-TEST_CASE("YM2612 has ladder effect at rest while YM3438 outputs zero and both generate FM") {
+TEST_CASE("YM2612 has ladder effect at rest while YM3438 outputs zero and both "
+          "generate FM") {
   Ym2612 discrete, asic;
   asic.set_variant(YmVariant::ym3438);
   CHECK(discrete.variant() == YmVariant::ym2612);

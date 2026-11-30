@@ -76,8 +76,8 @@ std::vector<std::uint8_t> make_zlib_stored(std::span<const std::uint8_t> src) {
   return out;
 }
 
-std::vector<std::uint8_t> make_chd_v5_zlib(std::span<const std::uint8_t> sector0,
-                                           bool compressed) {
+std::vector<std::uint8_t>
+make_chd_v5_zlib(std::span<const std::uint8_t> sector0, bool compressed) {
   constexpr std::uint32_t kUnitBytes = 2448;
   constexpr std::uint32_t kHunkBytes = 2448;
   constexpr std::uint32_t kHeaderLen = 124;
@@ -120,8 +120,10 @@ std::vector<std::uint8_t> make_chd_v5_zlib(std::span<const std::uint8_t> sector0
 
   if (compressed) {
     chd[kHeaderLen] = 0; // codec 0 (zlib)
-    chd[kHeaderLen + 1] = static_cast<std::uint8_t>((payload.size() >> 16) & 0xFF);
-    chd[kHeaderLen + 2] = static_cast<std::uint8_t>((payload.size() >> 8) & 0xFF);
+    chd[kHeaderLen + 1] =
+        static_cast<std::uint8_t>((payload.size() >> 16) & 0xFF);
+    chd[kHeaderLen + 2] =
+        static_cast<std::uint8_t>((payload.size() >> 8) & 0xFF);
     chd[kHeaderLen + 3] = static_cast<std::uint8_t>(payload.size() & 0xFF);
     // 48-bit offset
     chd[kHeaderLen + 4] = 0;
@@ -140,8 +142,7 @@ std::vector<std::uint8_t> make_chd_v5_zlib(std::span<const std::uint8_t> sector0
   chd[meta_offset + 1] = 'H';
   chd[meta_offset + 2] = 'T';
   chd[meta_offset + 3] = 'R';
-  write_be32(chd, meta_offset + 4,
-             static_cast<std::uint32_t>(meta_str.size()));
+  write_be32(chd, meta_offset + 4, static_cast<std::uint32_t>(meta_str.size()));
   write_be64(chd, meta_offset + 8, 0);
   std::copy(meta_str.begin(), meta_str.end(), chd.begin() + meta_offset + 16);
   std::copy(payload.begin(), payload.end(), chd.begin() + data_offset);
@@ -218,7 +219,8 @@ TEST_CASE("Mega-CD DiscImage loads ISO-2048 and BIN-2352") {
 }
 
 TEST_CASE("Mega-CD DiscImage loads multi-track CUE+BIN from disk") {
-  const auto dir = std::filesystem::temp_directory_path() / "tessera_mcd_cue_test";
+  const auto dir =
+      std::filesystem::temp_directory_path() / "tessera_mcd_cue_test";
   std::filesystem::create_directories(dir);
 
   // Track 1: 2 sectors of Mode1/2048, Track 2: 2 sectors of CD-DA Audio (2352)

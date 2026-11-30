@@ -17,14 +17,24 @@ namespace {
 std::vector<std::uint8_t> make_pico_rom() {
   std::vector<std::uint8_t> rom(0x2000, 0x00);
   // 68000 vectors: SP=$00FFFE00, PC=$00000200
-  rom[0] = 0x00; rom[1] = 0xFF; rom[2] = 0xFE; rom[3] = 0x00;
-  rom[4] = 0x00; rom[5] = 0x00; rom[6] = 0x02; rom[7] = 0x00;
+  rom[0] = 0x00;
+  rom[1] = 0xFF;
+  rom[2] = 0xFE;
+  rom[3] = 0x00;
+  rom[4] = 0x00;
+  rom[5] = 0x00;
+  rom[6] = 0x02;
+  rom[7] = 0x00;
   const std::string hdr = "SEGA PICO       ";
   std::copy(hdr.begin(), hdr.end(), rom.begin() + 0x100);
-  rom[0x1A4] = 0x00; rom[0x1A5] = 0x00; rom[0x1A6] = 0x1F; rom[0x1A7] = 0xFF;
+  rom[0x1A4] = 0x00;
+  rom[0x1A5] = 0x00;
+  rom[0x1A6] = 0x1F;
+  rom[0x1A7] = 0xFF;
   rom[0x1F0] = 'U';
   // At $0200: BRA.S -2
-  rom[0x0200] = 0x60; rom[0x0201] = 0xFE;
+  rom[0x0200] = 0x60;
+  rom[0x0201] = 0xFE;
   return rom;
 }
 
@@ -39,8 +49,8 @@ TEST_CASE("Sega Pico tablet coordinates, page selector and uPD7759 ADPCM") {
   CHECK(det.status == TESSERA_OK);
   CHECK(det.info.system == TESSERA_SYSTEM_PICO);
 
-  tessera::md::System sys(rom, tessera::md::MachineConfig::for_region(
-                                   tessera::md::Region::usa));
+  tessera::md::System sys(
+      rom, tessera::md::MachineConfig::for_region(tessera::md::Region::usa));
   REQUIRE(sys.pico().present());
 
   // Tablet coordinates & pen_down
@@ -49,7 +59,8 @@ TEST_CASE("Sega Pico tablet coordinates, page selector and uPD7759 ADPCM") {
   CHECK(sys.bus().read8(0x800007U) == 0x23U);
   CHECK(sys.bus().read8(0x800009U) == 0x00U);
   CHECK(sys.bus().read8(0x80000BU) == 0xABU);
-  CHECK((sys.bus().read8(0x800003U) & 0x80U) == 0x00U); // pen_down bit active-low
+  CHECK((sys.bus().read8(0x800003U) & 0x80U) ==
+        0x00U); // pen_down bit active-low
 
   // Book page selector (0..6 -> bitmask)
   sys.pico().set_page(3);

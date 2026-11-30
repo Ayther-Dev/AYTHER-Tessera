@@ -254,15 +254,16 @@ private:
   std::uint64_t cpu_master() const noexcept {
     if (m68k_overclock_pct_ == 100)
       return static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k + psi_;
-    return (static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k * 100ULL) /
+    return (static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k *
+            100ULL) /
                m68k_overclock_pct_ +
            psi_;
   }
   moira::i64 master_to_cpu_clock(std::uint64_t master) const noexcept {
     if (m68k_overclock_pct_ == 100)
       return static_cast<moira::i64>(master / kDivider68k);
-    return static_cast<moira::i64>(
-        (master * m68k_overclock_pct_) / (kDivider68k * 100ULL));
+    return static_cast<moira::i64>((master * m68k_overclock_pct_) /
+                                   (kDivider68k * 100ULL));
   }
   /// Runs the 68000 while its master clock is short of `master` by a whole
   /// CPU cycle or more.

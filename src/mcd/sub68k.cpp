@@ -33,7 +33,9 @@ int Sub68k::step_cycles(int cycles) {
 }
 
 moira::u8 Sub68k::read8(moira::u32 addr) const { return ga_.sub_read8(addr); }
-moira::u16 Sub68k::read16(moira::u32 addr) const { return ga_.sub_read16(addr); }
+moira::u16 Sub68k::read16(moira::u32 addr) const {
+  return ga_.sub_read16(addr);
+}
 moira::u32 Sub68k::read32(moira::u32 addr) const {
   return (static_cast<moira::u32>(ga_.sub_read16(addr)) << 16) |
          ga_.sub_read16(addr + 2);
