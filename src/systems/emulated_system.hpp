@@ -14,6 +14,7 @@ using Bytes = std::vector<std::uint8_t>;
 inline constexpr std::uint32_t kLegacyControls = 8;
 inline constexpr std::uint32_t kPadControls = 12;
 inline constexpr std::uint32_t kPadPorts = 2;
+inline constexpr std::uint32_t kJCartPadPorts = 4;
 /// Shape of the input a system takes: `ports` pads of `controls` controls,
 /// stored port-major in an InputState. The legacy layout (one port, eight
 /// controls) is the one of the synthetic and Clown backends and of their
@@ -26,7 +27,8 @@ struct InputLayout {
 };
 inline constexpr InputLayout kLegacyInputLayout{1, kLegacyControls};
 inline constexpr InputLayout kPadsInputLayout{kPadPorts, kPadControls};
-inline constexpr std::size_t kInputStateSize = kPadPorts * kPadControls;
+inline constexpr InputLayout kJCartInputLayout{kJCartPadPorts, kPadControls};
+inline constexpr std::size_t kInputStateSize = kJCartPadPorts * kPadControls;
 using InputState = std::array<std::int32_t, kInputStateSize>;
 /// Layout told apart by the number of assignments a record carries.
 inline constexpr bool input_layout_from_count(std::size_t count,
@@ -37,6 +39,10 @@ inline constexpr bool input_layout_from_count(std::size_t count,
   }
   if (count == kPadsInputLayout.count()) {
     out = kPadsInputLayout;
+    return true;
+  }
+  if (count == kJCartInputLayout.count()) {
+    out = kJCartInputLayout;
     return true;
   }
   return false;

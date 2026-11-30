@@ -7,6 +7,7 @@
 #include "md/special_cart.hpp"
 #include "md/sram.hpp"
 #include "md/state_io.hpp"
+#include "md/svp.hpp"
 
 #include <array>
 #include <cstdint>
@@ -45,6 +46,15 @@ public:
                      bool word) = 0;
 };
 
+class IMcdBusExpansion {
+public:
+  virtual ~IMcdBusExpansion() = default;
+  virtual std::uint8_t mcd_read8(std::uint32_t addr) = 0;
+  virtual std::uint16_t mcd_read16(std::uint32_t addr) = 0;
+  virtual void mcd_write8(std::uint32_t addr, std::uint8_t val) = 0;
+  virtual void mcd_write16(std::uint32_t addr, std::uint16_t val) = 0;
+};
+
 class Bus {
 public:
   Bus(std::vector<std::uint8_t> rom, BusDevices &devices,
@@ -71,6 +81,11 @@ public:
   void attach_eeprom(Eeprom *eeprom) noexcept { eeprom_ = eeprom; }
   void attach_jcart(JCart *jcart) noexcept { jcart_ = jcart; }
   void attach_flash(FlashCart *flash) noexcept { flash_ = flash; }
+  void attach_svp(Svp *svp) noexcept { svp_ = svp; }
+  void attach_unlicensed(UnlicensedMapper *unlicensed) noexcept {
+    unlicensed_ = unlicensed;
+  }
+  void attach_mcd(IMcdBusExpansion *mcd) noexcept { mcd_ = mcd; }
   void set_locked_rom(std::vector<std::uint8_t> locked_rom) {
     locked_rom_ = std::move(locked_rom);
   }
@@ -99,6 +114,9 @@ private:
   Eeprom *eeprom_ = nullptr;
   JCart *jcart_ = nullptr;
   FlashCart *flash_ = nullptr;
+  Svp *svp_ = nullptr;
+  UnlicensedMapper *unlicensed_ = nullptr;
+  IMcdBusExpansion *mcd_ = nullptr;
   bool sram_mapped_ = false;
   bool sram_protected_ = false;
 

@@ -204,3 +204,6 @@ Copyright (c) 2018 Andre Weissflog. CPU Z80. `github.com/floooh/chips`, commit `
 
 ### ymfm (BSD-3-Clause)
 Copyright (c) 2021 Aaron Giles. YM2612/YM3438 y YM2413. `github.com/aaronsgiles/ymfm`, commit `81aec25ccbb98f4873a255f7551ac4dadac59b4a`.
+
+### Evaluación CHD / libchdr (TP-401.1, DA-4)
+`rtissera/libchdr` (BSD-3-Clause, con códecs permisivos zlib/lzma/zstd) fue evaluado bajo DA-4 y resulta libre de copyleft. Para preservar el principio de stack mínimo (constitución, principio 1), Tessera implementa su propio lector de contenedores CUE/ISO/CHD (v4/v5) en C++20 estándar sin enlazar `libchdr` en el binario distribuido.

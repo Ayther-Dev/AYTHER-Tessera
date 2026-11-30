@@ -17,6 +17,8 @@ codec_id(std::string_view backend) noexcept {
     return "tessera.megadrive.clown";
   if (backend == "megadrive")
     return "tessera.megadrive.native";
+  if (backend == "megacd")
+    return "tessera.megacd.v1";
   return "tessera.synthetic";
 }
 

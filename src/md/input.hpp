@@ -37,6 +37,14 @@ inline bool apply_input(System &system, const InputState &input) noexcept {
   const auto second = pad_mask(input, 1);
   if (!first || !second)
     return false;
+  if (system.jcart().present()) {
+    const auto third = pad_mask(input, 2);
+    const auto fourth = pad_mask(input, 3);
+    if (!third || !fourth)
+      return false;
+    system.set_pad(2, *third);
+    system.set_pad(3, *fourth);
+  }
   system.set_pad(0, *first);
   system.set_pad(1, *second);
   return true;

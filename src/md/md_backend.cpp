@@ -62,7 +62,7 @@ public:
     return input_;
   }
   [[nodiscard]] InputLayout input_layout() const noexcept override {
-    return kPadsInputLayout;
+    return system_->jcart().present() ? kJCartInputLayout : kPadsInputLayout;
   }
   [[nodiscard]] const Bytes &pixels() const noexcept override {
     return pixels_;

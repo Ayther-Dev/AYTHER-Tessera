@@ -1,6 +1,7 @@
 #include "systems/system_detector.hpp"
 #include "api/call.hpp"
 #include "backends/synthetic/synthetic_backend.hpp"
+#include "mcd/disc_image.hpp"
 #include <algorithm>
 namespace tessera {
 namespace {
@@ -40,7 +41,7 @@ bool has_tmr_sega(wire::View b, std::size_t &header_at) {
 } // namespace
 Detection SystemDetector::detect(wire::View bytes,
                                  std::uint32_t override_system) {
-  require(override_system <= TESSERA_SYSTEM_SG1000);
+  require(override_system <= TESSERA_SYSTEM_MEGA_CD);
   Detection d;
   d.info = api::initialized<tessera_detection_v1>();
   const auto digest = wire::sha(bytes);
@@ -101,6 +102,12 @@ Detection SystemDetector::detect(wire::View bytes,
         break;
       }
     }
+  }
+  if (d.candidates.empty() && mcd::looks_like_megacd_disc(bytes)) {
+    d.candidates.push_back({TESSERA_SYSTEM_MEGA_CD, 1U, UINT64_C(16)});
+    d.info.evidence_offset = 0;
+    d.info.evidence_bytes = bytes.size();
+    d.info.evidence = 16;
   }
   d.info.candidate_count = static_cast<std::uint32_t>(d.candidates.size());
   if (d.candidates.size() > 1) {

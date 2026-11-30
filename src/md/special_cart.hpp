@@ -213,10 +213,44 @@ private:
   bool dirty_ = false;
 };
 
+enum class UnlicensedKind : std::uint8_t {
+  none = 0,
+  realtec,
+  radica_multicart,
+  squirrel_king,
+  top_fighter
+};
+
+/// Extensible table-driven mapper for unlicensed cartridges (TP-501.6).
+class UnlicensedMapper {
+public:
+  void init(UnlicensedKind kind, std::span<const std::uint8_t> rom);
+  [[nodiscard]] bool present() const noexcept {
+    return kind_ != UnlicensedKind::none;
+  }
+  [[nodiscard]] UnlicensedKind kind() const noexcept { return kind_; }
+
+  [[nodiscard]] bool handles_read(std::uint32_t address) const noexcept;
+  [[nodiscard]] std::uint8_t read8(std::uint32_t address) const noexcept;
+  [[nodiscard]] bool handles_write(std::uint32_t address) const noexcept;
+  void write8(std::uint32_t address, std::uint8_t value) noexcept;
+
+  void save(StateWriter &w) const;
+  void load(StateReader &r);
+
+private:
+  UnlicensedKind kind_ = UnlicensedKind::none;
+  std::span<const std::uint8_t> rom_;
+  std::array<std::uint8_t, 8> regs_{};
+};
+
 struct SpecialCartInfo {
   EepromSpec eeprom;
   bool jcart = false;
+  bool svp = false;
+  bool lock_on = false;
   FlashCart::Spec flash;
+  UnlicensedKind unlicensed = UnlicensedKind::none;
 };
 
 /// Detects special cartridge hardware from a plain Mega Drive ROM header.

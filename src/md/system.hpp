@@ -104,6 +104,7 @@ public:
   const Sram &sram() const noexcept { return sram_; }
   Sram &sram() noexcept { return sram_; }
   const M68k &cpu() const noexcept { return cpu_; }
+  Bus &bus() noexcept { return bus_; }
 
   void set_pad(unsigned port, std::uint16_t pressed) noexcept;
 
@@ -137,6 +138,11 @@ public:
   const JCart &jcart() const noexcept { return jcart_; }
   JCart &jcart() noexcept { return jcart_; }
   const FlashCart &flash() const noexcept { return flash_; }
+  const Svp &svp() const noexcept { return svp_; }
+  Svp &svp() noexcept { return svp_; }
+  void attach_lock_on_rom(std::vector<std::uint8_t> locked_rom) {
+    bus_.set_locked_rom(std::move(locked_rom));
+  }
   /// Audio of the last frame run: interleaved S16 stereo at 48 kHz (TP-107.4).
   std::span<const std::int16_t> audio() const noexcept {
     return mixer_.output();
@@ -370,6 +376,8 @@ private:
   Eeprom eeprom_;
   JCart jcart_;
   FlashCart flash_;
+  Svp svp_;
+  UnlicensedMapper unlicensed_;
 };
 
 } // namespace tessera::md

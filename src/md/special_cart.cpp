@@ -751,29 +751,180 @@ SpecialCartInfo detect_special_cart(std::span<const std::uint8_t> rom) {
     return info;
   const std::string_view serial(
       reinterpret_cast<const char *>(rom.data() + 0x180), 14);
-  if (serial.find("T-120096") !=
-          std::string_view::npos || // Mega Man: The Wily Wars
-      serial.find("G-4060") !=
-          std::string_view::npos) { // Wonder Boy in Monster World
+  if (serial.find("T-120096") != std::string_view::npos ||
+      serial.find("T-12046") != std::string_view::npos ||
+      serial.find("G-4060") != std::string_view::npos ||
+      serial.find("MK-1220") != std::string_view::npos ||
+      serial.find("G-4069") != std::string_view::npos) {
     info.eeprom.protocol = EepromProtocol::i2c;
     info.eeprom.size_bytes = 128;
     info.eeprom.page_size = 4;
     info.eeprom.i2c_7bit_word_addr = true;
-  } else if (serial.find("T-50176") !=
-                 std::string_view::npos || // NHLPA Hockey 93
-             serial.find("T-50396") !=
-                 std::string_view::npos) { // Rings of Power
+  } else if (serial.find("T-50176") != std::string_view::npos ||
+             serial.find("T-50396") != std::string_view::npos ||
+             serial.find("T-81326") != std::string_view::npos ||
+             serial.find("MK-1228") != std::string_view::npos) {
     info.eeprom.protocol = EepromProtocol::i2c;
+    info.eeprom.size_bytes = 256;
+    info.eeprom.page_size = 8;
+    info.eeprom.addr_bytes = 1;
+  } else if (serial.find("T-81033") != std::string_view::npos ||
+             serial.find("T-81406") != std::string_view::npos ||
+             serial.find("T-81576") != std::string_view::npos) {
+    info.eeprom.protocol = EepromProtocol::i2c;
+    info.eeprom.size_bytes = 2048;
+    info.eeprom.page_size = 16;
+    info.eeprom.addr_bytes = 1;
+  } else if (serial.find("T-120106") != std::string_view::npos ||
+             serial.find("T-120156") != std::string_view::npos) {
+    info.eeprom.protocol = EepromProtocol::spi;
+    info.eeprom.size_bytes = 512;
+    info.eeprom.page_size = 16;
+    info.eeprom.addr_bytes = 1;
+  } else if (serial.find("T-120146") != std::string_view::npos ||
+             serial.find("T-120076") != std::string_view::npos ||
+             serial.find("T-120086") != std::string_view::npos) {
+    info.eeprom.protocol = EepromProtocol::microwire;
     info.eeprom.size_bytes = 128;
-    info.eeprom.page_size = 4;
-    info.eeprom.i2c_7bit_word_addr = true;
-  } else if (serial.find("T-120146") !=
-                 std::string_view::npos || // Micro Machines 2
-             serial.find("T-120066") !=
-                 std::string_view::npos) { // Pete Sampras Tennis
+    info.eeprom.mw_addr_bits = 6;
+    info.eeprom.mw_16bit = true;
     info.jcart = true;
+  } else if (serial.find("T-120066") != std::string_view::npos) {
+    info.jcart = true;
+  } else if (serial.find("MK-1229") != std::string_view::npos ||
+             serial.find("G-7001") != std::string_view::npos) {
+    info.svp = true;
+  } else if (serial.find("MK-1563") != std::string_view::npos) {
+    info.lock_on = true;
+  }
+
+  // Extensible table of unlicensed cartridge signatures (TP-501.6).
+  if (rom.size() >= 0x180) {
+    struct UnlicensedEntry {
+      std::string_view marker;
+      UnlicensedKind kind;
+    };
+    static constexpr UnlicensedEntry kUnlicensedTable[] = {
+        {"REALTEC", UnlicensedKind::realtec},
+        {"RADICA", UnlicensedKind::radica_multicart},
+        {"SQUIRREL", UnlicensedKind::squirrel_king},
+        {"TOP FIGHTER", UnlicensedKind::top_fighter},
+    };
+    const std::string_view title(
+        reinterpret_cast<const char *>(rom.data() + 0x120), 48);
+    for (const auto &e : kUnlicensedTable) {
+      if (title.find(e.marker) != std::string_view::npos ||
+          serial.find(e.marker) != std::string_view::npos) {
+        info.unlicensed = e.kind;
+        break;
+      }
+    }
   }
   return info;
+}
+
+void UnlicensedMapper::init(UnlicensedKind kind,
+                            std::span<const std::uint8_t> rom) {
+  kind_ = kind;
+  rom_ = rom;
+  regs_.fill(0);
+}
+
+bool UnlicensedMapper::handles_read(std::uint32_t address) const noexcept {
+  const std::uint32_t a = address & 0xFFFFFFU;
+  switch (kind_) {
+  case UnlicensedKind::realtec:
+    return a < 0x400000U && (regs_[2] & 1U) != 0U;
+  case UnlicensedKind::radica_multicart:
+    return a < 0x400000U && regs_[0] != 0U;
+  case UnlicensedKind::squirrel_king:
+    return a >= 0x400000U && a <= 0x400007U;
+  case UnlicensedKind::top_fighter:
+    return a < 0x400000U && a >= 0x200000U && regs_[0] != 0U;
+  default:
+    return false;
+  }
+}
+
+std::uint8_t UnlicensedMapper::read8(std::uint32_t address) const noexcept {
+  const std::uint32_t a = address & 0xFFFFFFU;
+  if (rom_.empty())
+    return 0xFFU;
+  switch (kind_) {
+  case UnlicensedKind::realtec: {
+    const std::uint32_t bank =
+        static_cast<std::uint32_t>((regs_[0] & 0x06U) | (regs_[1] & 0x01U));
+    const std::uint32_t off = (bank * 0x20000U + (a & 0x1FFFFU)) % rom_.size();
+    return rom_[off];
+  }
+  case UnlicensedKind::radica_multicart: {
+    const std::uint32_t off =
+        (static_cast<std::uint32_t>(regs_[0]) * 0x10000U + a) % rom_.size();
+    return rom_[off];
+  }
+  case UnlicensedKind::squirrel_king:
+    return regs_[a & 0x03U];
+  case UnlicensedKind::top_fighter: {
+    const std::uint32_t off =
+        (static_cast<std::uint32_t>(regs_[0]) * 0x40000U + (a & 0x3FFFFU)) %
+        rom_.size();
+    return rom_[off];
+  }
+  default:
+    return 0xFFU;
+  }
+}
+
+bool UnlicensedMapper::handles_write(std::uint32_t address) const noexcept {
+  const std::uint32_t a = address & 0xFFFFFFU;
+  switch (kind_) {
+  case UnlicensedKind::realtec:
+    return a == 0x400000U || a == 0x402000U || a == 0x404000U;
+  case UnlicensedKind::radica_multicart:
+    return a >= 0xA13000U && a <= 0xA1307EU;
+  case UnlicensedKind::squirrel_king:
+    return a >= 0x400000U && a <= 0x400007U;
+  case UnlicensedKind::top_fighter:
+    return a >= 0x600000U && a <= 0x7FFFFFU;
+  default:
+    return false;
+  }
+}
+
+void UnlicensedMapper::write8(std::uint32_t address,
+                              std::uint8_t value) noexcept {
+  const std::uint32_t a = address & 0xFFFFFFU;
+  switch (kind_) {
+  case UnlicensedKind::realtec:
+    if (a == 0x402000U)
+      regs_[0] = value;
+    else if (a == 0x404000U)
+      regs_[1] = value;
+    else if (a == 0x400000U)
+      regs_[2] = value;
+    break;
+  case UnlicensedKind::radica_multicart:
+    regs_[0] = static_cast<std::uint8_t>((a >> 1) & 0x3FU);
+    break;
+  case UnlicensedKind::squirrel_king:
+    regs_[a & 0x03U] = value;
+    break;
+  case UnlicensedKind::top_fighter:
+    regs_[0] = value;
+    break;
+  default:
+    break;
+  }
+}
+
+void UnlicensedMapper::save(StateWriter &w) const {
+  w.u8(static_cast<std::uint8_t>(kind_));
+  w.array(regs_);
+}
+
+void UnlicensedMapper::load(StateReader &r) {
+  kind_ = static_cast<UnlicensedKind>(r.u8());
+  r.array(regs_);
 }
 
 } // namespace tessera::md

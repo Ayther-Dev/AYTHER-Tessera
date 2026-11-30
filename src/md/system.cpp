@@ -147,12 +147,20 @@ System::System(std::vector<std::uint8_t> rom, const MachineConfig &config)
   jcart_.set_present(sc.jcart);
   if (sc.flash.present)
     flash_.init(sc.flash, bus_.rom());
+  if (sc.svp)
+    svp_.init(bus_.rom());
+  if (sc.unlicensed != UnlicensedKind::none)
+    unlicensed_.init(sc.unlicensed, bus_.rom());
   if (eeprom_.present())
     bus_.attach_eeprom(&eeprom_);
   if (jcart_.present())
     bus_.attach_jcart(&jcart_);
   if (flash_.present())
     bus_.attach_flash(&flash_);
+  if (svp_.present())
+    bus_.attach_svp(&svp_);
+  if (unlicensed_.present())
+    bus_.attach_unlicensed(&unlicensed_);
   vdp_.set_dma_reader([this](std::uint32_t address) -> std::uint16_t {
     return bus_.read16(address);
   });
@@ -523,6 +531,8 @@ void System::run_frame() {
       raise_sprite_flags();
     }
     line_drawn_ = false;
+    if (svp_.present())
+      svp_.run_cycles(config_.standard == Standard::pal ? 1470 : 1463);
   }
   ym_.run_to(frame_master + cycles_per_frame(config_.standard));
   psg_.run_to(frame_master + cycles_per_frame(config_.standard));
@@ -586,8 +596,11 @@ void System::refresh_cheats() {
 }
 
 void System::set_pad(unsigned port, std::uint16_t pressed) noexcept {
-  if (port < pads_.size())
+  if (port < pads_.size()) {
     pads_[port] = pressed;
+  } else if ((port == 2U || port == 3U) && jcart_.present()) {
+    jcart_.set_pad(port - 2U, pressed);
+  }
 }
 
 // Pad port: 3 button protocol. TH (bit 6) selects the half of the buttons.
@@ -1167,6 +1180,10 @@ std::vector<std::uint8_t> System::save_state() const {
     jcart_.save(w);
   if (flash_.present())
     flash_.save(w);
+  if (svp_.present())
+    svp_.save(w);
+  if (unlicensed_.present())
+    unlicensed_.save(w);
   w.u32(kStateEnd);
   return out;
 }
@@ -1253,6 +1270,10 @@ bool System::read_state(std::span<const std::uint8_t> state) {
     jcart_.load(r);
   if (flash_.present())
     flash_.load(r);
+  if (svp_.present())
+    svp_.load(r);
+  if (unlicensed_.present())
+    unlicensed_.load(r);
   if (r.u32() != kStateEnd || !r.finished())
     return false;
   // Per frame outputs are rebuilt by the next frame.
