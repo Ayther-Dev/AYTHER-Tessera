@@ -88,6 +88,11 @@ void Session::step(const InputState &input, tessera_context_v1 &ctx) {
   // TP-302 snapshot fixture).
   const auto *observed = machine->observation();
   const auto active_before = observed ? observed->subscriptions().active : 0U;
+  if (pending) {
+    for (const auto &[ctrl_id, ctrl_val] : pending->session_controls)
+      require(machine->apply_session_control(ctrl_id, ctrl_val),
+              TESSERA_UNSUPPORTED_CAPABILITY);
+  }
   machine->step(input);
   ++generation;
   if (observed && observed->subscriptions().active != active_before)

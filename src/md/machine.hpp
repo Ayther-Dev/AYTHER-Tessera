@@ -9,6 +9,16 @@ namespace tessera::md {
 enum class Region : std::uint8_t { japan, usa, europe };
 enum class Standard : std::uint8_t { ntsc, pal };
 enum class PadType : std::uint8_t { three_button, six_button };
+enum class PeripheralType : std::uint8_t {
+  three_button = 0,
+  six_button = 1,
+  team_player = 2,
+  four_way_play = 3,
+  mega_mouse = 4,
+  menacer = 5,
+  justifier = 6
+};
+enum class YmVariant : std::uint8_t { ym2612 = 0, ym3438 = 1 };
 enum class Mapper : std::uint8_t { none, ssf2, lock_on_s2, lock_on_s3 };
 enum class DisplayWidth : std::uint8_t { h32, h40 };
 
@@ -35,8 +45,12 @@ struct MachineConfig {
   Region region = Region::usa;
   Standard standard = Standard::ntsc;
   std::array<PadType, 2> pads{PadType::three_button, PadType::three_button};
+  std::array<PeripheralType, 2> peripherals{PeripheralType::three_button,
+                                            PeripheralType::three_button};
   bool tmss = false;
   Mapper mapper = Mapper::none;
+  std::uint16_t m68k_overclock_pct = 100;
+  YmVariant ym_variant = YmVariant::ym2612;
 
   // Default configuration of a console of the given region: Europe is PAL,
   // Japan and the Americas are NTSC.

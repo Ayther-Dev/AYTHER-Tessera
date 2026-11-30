@@ -26,6 +26,7 @@ struct Snapshot {
 };
 struct Pending {
   std::uint64_t id, epoch, frame, regions, events;
+  std::vector<std::pair<std::uint32_t, std::uint64_t>> session_controls{};
 };
 struct Event {
   std::uint64_t sequence;

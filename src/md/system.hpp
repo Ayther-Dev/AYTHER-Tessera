@@ -104,8 +104,22 @@ public:
   const Sram &sram() const noexcept { return sram_; }
   Sram &sram() noexcept { return sram_; }
   const M68k &cpu() const noexcept { return cpu_; }
+  Bus &bus() noexcept { return bus_; }
 
   void set_pad(unsigned port, std::uint16_t pressed) noexcept;
+  void set_peripheral(unsigned port, PeripheralType type) noexcept;
+  PeripheralType peripheral(unsigned port) const noexcept {
+    return port < peripherals_.size() ? peripherals_[port]
+                                      : PeripheralType::three_button;
+  }
+  void set_mouse_state(unsigned port, std::int16_t dx, std::int16_t dy,
+                       std::uint8_t buttons) noexcept;
+  void set_lightgun_state(unsigned port, std::int16_t x, std::int16_t y,
+                          std::uint8_t buttons) noexcept;
+  void set_m68k_overclock(std::uint16_t pct) noexcept;
+  std::uint16_t m68k_overclock() const noexcept { return m68k_overclock_pct_; }
+  void set_ym_variant(YmVariant variant) noexcept { ym_.set_variant(variant); }
+  YmVariant ym_variant() const noexcept { return ym_.variant(); }
 
   /// Savestate (TP-110.1, docs/savestate-v1.md): the whole machine at a frame
   /// boundary as a little endian byte stream. The ROM is the content, so the
@@ -137,9 +151,17 @@ public:
   const JCart &jcart() const noexcept { return jcart_; }
   JCart &jcart() noexcept { return jcart_; }
   const FlashCart &flash() const noexcept { return flash_; }
+  const Svp &svp() const noexcept { return svp_; }
+  Svp &svp() noexcept { return svp_; }
+  void attach_lock_on_rom(std::vector<std::uint8_t> locked_rom) {
+    bus_.set_locked_rom(std::move(locked_rom));
+  }
+  const Pico &pico() const noexcept { return pico_; }
+  Pico &pico() noexcept { return pico_; }
   /// Audio of the last frame run: interleaved S16 stereo at 48 kHz (TP-107.4).
   std::span<const std::int16_t> audio() const noexcept {
-    return mixer_.output();
+    return pico_.present() ? std::span<const std::int16_t>(pico_audio_)
+                           : mixer_.output();
   }
   /// `AUDIO_MUTE` (RF-3.7): 18 bits, FM 0-5, PSG 6-9 (tones 0-2, noise), PCM
   /// 10-17 (none on this console). It acts on the mix only: not in the state,
@@ -230,12 +252,23 @@ private:
   /// starts from there; scratchpad dac/dmarom.py, TP-209.2).
   std::uint64_t psi_ = 0;
   std::uint64_t cpu_master() const noexcept {
-    return static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k + psi_;
+    if (m68k_overclock_pct_ == 100)
+      return static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k + psi_;
+    return (static_cast<std::uint64_t>(cpu_.getClock()) * kDivider68k *
+            100ULL) /
+               m68k_overclock_pct_ +
+           psi_;
+  }
+  moira::i64 master_to_cpu_clock(std::uint64_t master) const noexcept {
+    if (m68k_overclock_pct_ == 100)
+      return static_cast<moira::i64>(master / kDivider68k);
+    return static_cast<moira::i64>((master * m68k_overclock_pct_) /
+                                   (kDivider68k * 100ULL));
   }
   /// Runs the 68000 while its master clock is short of `master` by a whole
   /// CPU cycle or more.
   void run_cpu_until_master(std::uint64_t master) {
-    run_cpu_until(static_cast<moira::i64>((master - psi_) / kDivider68k));
+    run_cpu_until(master_to_cpu_clock(master - psi_));
   }
   /// 68000 clock at the start of the instruction being executed: gpgx stamps
   /// the 68000 YM2612 accesses by instruction, not by bus cycle (TP-209.2).
@@ -259,7 +292,36 @@ private:
   void pad_notify(unsigned port, bool control_write,
                   std::uint64_t now) noexcept;
   void pad_settle(unsigned port, std::uint64_t now) noexcept;
+  struct TeamPlayerPort {
+    std::uint8_t index = 0;
+    bool th = true;
+    bool tr = true;
+  };
+  struct MegaMousePort {
+    std::uint8_t index = 0;
+    bool th = true;
+    bool tr = true;
+    std::int16_t dx = 0;
+    std::int16_t dy = 0;
+    std::int16_t latched_dx = 0;
+    std::int16_t latched_dy = 0;
+    std::uint8_t buttons = 0;
+    std::uint8_t latched_buttons = 0;
+  };
+  struct LightgunPort {
+    std::int16_t x = -1;
+    std::int16_t y = -1;
+    std::uint8_t buttons = 0;
+  };
   std::array<PadPort, 2> pad_port_{};
+  std::array<PeripheralType, 2> peripherals_{};
+  std::array<TeamPlayerPort, 2> team_player_{};
+  std::array<MegaMousePort, 2> mega_mouse_{};
+  std::array<LightgunPort, 2> lightgun_{};
+  std::uint8_t io_read_pad(unsigned port, std::uint16_t pressed) noexcept;
+  std::uint8_t io_read_team_player(unsigned port) noexcept;
+  std::uint8_t io_read_mega_mouse(unsigned port) noexcept;
+  std::uint8_t io_read_lightgun(unsigned port) noexcept;
   bool th2() const noexcept;
   std::uint32_t line_cycle() const noexcept;
   std::uint32_t read_line_cycle() const noexcept;
@@ -366,10 +428,15 @@ private:
   // I/O: data and control registers of port 1, port 2 and the expansion port.
   std::array<std::uint8_t, 3> io_data_{0x00, 0x00, 0x00};
   std::array<std::uint8_t, 3> io_ctrl_{0x00, 0x00, 0x00};
-  std::array<std::uint16_t, 2> pads_{0x00, 0x00};
+  std::array<std::uint16_t, 4> pads_{0x00, 0x00, 0x00, 0x00};
+  std::uint16_t m68k_overclock_pct_ = 100;
   Eeprom eeprom_;
   JCart jcart_;
   FlashCart flash_;
+  Svp svp_;
+  Pico pico_;
+  std::vector<std::int16_t> pico_audio_;
+  UnlicensedMapper unlicensed_;
 };
 
 } // namespace tessera::md

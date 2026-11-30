@@ -30,15 +30,62 @@ inline std::optional<std::uint16_t> pad_mask(const InputState &input,
   return mask;
 }
 
-/// Hands both pads to the machine. False, and nothing applied, if either pad
-/// is contradictory.
+/// Hands both ports (and any active multitap, mouse or lightgun) to the
+/// machine. False, and nothing applied, if any pad port is contradictory.
 inline bool apply_input(System &system, const InputState &input) noexcept {
-  const auto first = pad_mask(input, 0);
-  const auto second = pad_mask(input, 1);
-  if (!first || !second)
-    return false;
-  system.set_pad(0, *first);
-  system.set_pad(1, *second);
+  const auto p0 = system.peripheral(0);
+  const auto p1 = system.peripheral(1);
+  const bool multitap = system.jcart().present() ||
+                        p0 == PeripheralType::team_player ||
+                        p1 == PeripheralType::team_player ||
+                        (p0 == PeripheralType::four_way_play &&
+                         p1 == PeripheralType::four_way_play);
+  const bool port0_pad =
+      p0 == PeripheralType::three_button || p0 == PeripheralType::six_button ||
+      p0 == PeripheralType::team_player || p0 == PeripheralType::four_way_play;
+  const bool port1_pad =
+      p1 == PeripheralType::three_button || p1 == PeripheralType::six_button ||
+      p1 == PeripheralType::team_player || p1 == PeripheralType::four_way_play;
+
+  std::optional<std::uint16_t> first, second, third, fourth;
+  if (port0_pad) {
+    first = pad_mask(input, 0);
+    if (!first)
+      return false;
+  }
+  if (port1_pad) {
+    second = pad_mask(input, 1);
+    if (!second)
+      return false;
+  }
+  if (multitap) {
+    third = pad_mask(input, 2);
+    fourth = pad_mask(input, 3);
+    if (!third || !fourth)
+      return false;
+    system.set_pad(2, *third);
+    system.set_pad(3, *fourth);
+  }
+  if (first)
+    system.set_pad(0, *first);
+  if (second)
+    system.set_pad(1, *second);
+
+  auto apply_pointer = [&](unsigned port, PeripheralType type) {
+    const auto *c = input.data() + std::size_t{port} * kPadControls;
+    if (type == PeripheralType::mega_mouse) {
+      system.set_mouse_state(port, static_cast<std::int16_t>(c[0]),
+                             static_cast<std::int16_t>(c[1]),
+                             static_cast<std::uint8_t>(c[2] & 0x0F));
+    } else if (type == PeripheralType::menacer ||
+               type == PeripheralType::justifier) {
+      system.set_lightgun_state(port, static_cast<std::int16_t>(c[0]),
+                                static_cast<std::int16_t>(c[1]),
+                                static_cast<std::uint8_t>(c[2] & 0x0F));
+    }
+  };
+  apply_pointer(0, p0);
+  apply_pointer(1, p1);
   return true;
 }
 

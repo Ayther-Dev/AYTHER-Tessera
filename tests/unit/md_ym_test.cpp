@@ -120,3 +120,41 @@ TEST_CASE("two chips given the same accesses give the same samples") {
     CHECK(a.samples()[i].right == b.samples()[i].right);
   }
 }
+
+TEST_CASE("YM2612 has ladder effect at rest while YM3438 outputs zero and both "
+          "generate FM") {
+  Ym2612 discrete, asic;
+  asic.set_variant(YmVariant::ym3438);
+  CHECK(discrete.variant() == YmVariant::ym2612);
+  CHECK(asic.variant() == YmVariant::ym3438);
+
+  discrete.run_to(Ym2612::kMasterPerSample * 10);
+  asic.run_to(Ym2612::kMasterPerSample * 10);
+  REQUIRE(discrete.samples().size() == 10);
+  REQUIRE(asic.samples().size() == 10);
+  CHECK(discrete.samples()[0].left > 0);
+  CHECK(asic.samples()[0].left == 0);
+  CHECK(asic.samples()[0].right == 0);
+
+  discrete.clear_samples();
+  asic.clear_samples();
+  std::uint64_t nd = Ym2612::kMasterPerSample * 10;
+  std::uint64_t na = Ym2612::kMasterPerSample * 10;
+  program_voice(discrete, nd);
+  program_voice(asic, na);
+  reg(discrete, nd, 0, 0x28, 0xF0);
+  reg(asic, na, 0, 0x28, 0xF0);
+  discrete.run_to(nd + 200 * Ym2612::kMasterPerSample);
+  asic.run_to(na + 200 * Ym2612::kMasterPerSample);
+  CHECK(energy(discrete) > 0);
+  CHECK(energy(asic) > 0);
+
+  std::vector<std::uint8_t> bytes;
+  StateWriter w(bytes);
+  asic.save(w);
+  Ym2612 restored;
+  StateReader r(bytes);
+  restored.load(r);
+  CHECK(r.ok());
+  CHECK(restored.variant() == YmVariant::ym3438);
+}

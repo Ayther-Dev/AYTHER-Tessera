@@ -36,7 +36,7 @@ struct Driver {
   std::uint64_t epoch{};
   Driver() {
     const auto id = tessera_test::backend_under_test();
-    std::array<tessera_backend_info_v1, 8> backends{};
+    std::array<tessera_backend_info_v1, 16> backends{};
     backends.fill(initial<tessera_backend_info_v1>());
     std::uint32_t count{};
     REQUIRE(tessera_backends_enumerate_v1(backends.data(), backends.size(),

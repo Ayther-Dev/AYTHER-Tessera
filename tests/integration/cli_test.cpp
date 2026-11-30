@@ -145,7 +145,7 @@ TEST_CASE("CLI lists implemented test backends and detects bytes independently "
 #define TESSERA_SMS 0
 #endif
   REQUIRE(list.report.at("backends").size() ==
-          (2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) + (TESSERA_MEGADRIVE ? 1 : 0) +
+          (2 + (TESSERA_CLOWN_REFERENCE ? 1 : 0) + (TESSERA_MEGADRIVE ? 3 : 0) +
            (TESSERA_SMS ? 3 : 0)));
   CHECK(list.report.at("code") == 0);
   CHECK(list.report.at("backends")[0].at("kind") ==

@@ -19,10 +19,11 @@ class MutableChip final : public ymfm::ym2612 {
 public:
   using ymfm::ym2612::ym2612;
   std::uint8_t mute = 0; ///< bit n: FM channel n (5 is the DAC when enabled)
+  YmVariant variant = YmVariant::ym2612;
 
   /// One sample: `muted` with the mask applied, `raw` as if nothing were muted.
   void generate_muted(output_data *muted, output_data *raw) {
-    if (mute == 0) {
+    if (mute == 0 && variant == YmVariant::ym2612) {
       generate(muted, 1);
       *raw = *muted;
       return;
@@ -33,10 +34,12 @@ public:
   }
 
 private:
-  /// Same sum as ymfm's `generate` (9-bit channels with the DAC discontinuity),
-  /// a muted channel adding the discontinuity of silence.
+  /// Same sum as ymfm's `generate` (9-bit channels with optional YM2612 DAC
+  /// discontinuity), a muted channel adding the discontinuity of silence.
   output_data sum(std::uint8_t mask) {
-    const auto disc = [](std::int32_t v) { return v < 0 ? v - 3 : v + 4; };
+    const auto disc = [this](std::int32_t v) {
+      return variant == YmVariant::ym3438 ? v : (v < 0 ? v - 3 : v + 4);
+    };
     output_data out;
     out.clear();
     output_data temp;
@@ -68,9 +71,11 @@ struct Ym2612::Impl final : ymfm::ymfm_interface {
     // ymfm's reset leaves some hidden state (counters, caches) from the run
     // before; a hard reset builds the chip again, so that it equals a new one.
     const auto mute = chip.mute;
+    const auto variant = chip.variant;
     std::destroy_at(&chip);
     std::construct_at(&chip, *this);
     chip.mute = mute;
+    chip.variant = variant;
     chip.reset();
     clock = 0;
     produced = 0;
@@ -163,12 +168,18 @@ void Ym2612::set_mute(std::uint8_t mask) noexcept {
 }
 std::uint8_t Ym2612::mute() const noexcept { return impl_->chip.mute; }
 
+void Ym2612::set_variant(YmVariant variant) noexcept {
+  impl_->chip.variant = variant;
+}
+YmVariant Ym2612::variant() const noexcept { return impl_->chip.variant; }
+
 void Ym2612::save(StateWriter &w) const {
   auto &impl = *impl_;
   std::vector<std::uint8_t> chip;
   ymfm::ymfm_saved_state state(chip, true);
   impl.chip.save_restore(state);
   w.block(chip);
+  w.u8(static_cast<std::uint8_t>(impl.chip.variant));
   w.u64(impl.clock);
   w.u64(impl.produced);
   for (const auto d : impl.deadline)
@@ -183,6 +194,12 @@ void Ym2612::load(StateReader &r) {
     ymfm::ymfm_saved_state state(chip, false);
     impl.chip.save_restore(state);
   }
+  const auto v = r.u8();
+  if (v > static_cast<std::uint8_t>(YmVariant::ym3438)) {
+    r.fail();
+    return;
+  }
+  impl.chip.variant = static_cast<YmVariant>(v);
   impl.clock = r.u64();
   impl.produced = r.u64();
   for (auto &d : impl.deadline)

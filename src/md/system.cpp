@@ -102,7 +102,7 @@ std::uint64_t fnv1a(std::span<const std::uint8_t> bytes) noexcept {
   return hash;
 }
 constexpr std::uint32_t kStateMagic = 0x53444D54; // "TMDS"
-constexpr std::uint32_t kStateVersion = 3;
+constexpr std::uint32_t kStateVersion = 4;
 constexpr std::uint32_t kStateEnd = 0x444E4553; // "SEND"
 
 // Interrupt acknowledge (autovector): the 68000 waits for the E clock, one
@@ -141,18 +141,41 @@ System::System(std::vector<std::uint8_t> rom, const MachineConfig &config)
       rom_bytes_(static_cast<std::uint32_t>(rom.size())),
       sram_(read_sram_header(rom)),
       bus_(std::move(rom), *this, config.mapper, &sram_), cpu_(bus_),
-      vdp_(config.standard), tmss_(config.tmss), mixer_(config.standard) {
+      vdp_(config.standard), tmss_(config.tmss), mixer_(config.standard),
+      m68k_overclock_pct_(
+          std::clamp<std::uint16_t>(config.m68k_overclock_pct, 100, 400)) {
+  for (std::size_t i = 0; i < 2; ++i) {
+    peripherals_[i] = config_.peripherals[i];
+    if (peripherals_[i] == PeripheralType::three_button &&
+        config_.pads[i] == PadType::six_button)
+      peripherals_[i] = PeripheralType::six_button;
+  }
+  ym_.set_variant(config_.ym_variant);
   const auto sc = detect_special_cart(bus_.rom());
   eeprom_ = Eeprom(sc.eeprom);
   jcart_.set_present(sc.jcart);
   if (sc.flash.present)
     flash_.init(sc.flash, bus_.rom());
+  if (sc.svp)
+    svp_.init(bus_.rom());
+  if (is_pico_rom(bus_.rom()))
+    pico_.init(bus_.rom(), config_.region == Region::japan    ? 0x00U
+                           : config_.region == Region::europe ? 0x60U
+                                                              : 0x20U);
+  if (sc.unlicensed != UnlicensedKind::none)
+    unlicensed_.init(sc.unlicensed, bus_.rom());
   if (eeprom_.present())
     bus_.attach_eeprom(&eeprom_);
   if (jcart_.present())
     bus_.attach_jcart(&jcart_);
   if (flash_.present())
     bus_.attach_flash(&flash_);
+  if (svp_.present())
+    bus_.attach_svp(&svp_);
+  if (pico_.present())
+    bus_.attach_pico(&pico_);
+  if (unlicensed_.present())
+    bus_.attach_unlicensed(&unlicensed_);
   vdp_.set_dma_reader([this](std::uint32_t address) -> std::uint16_t {
     return bus_.read16(address);
   });
@@ -225,6 +248,9 @@ void System::reset() {
   io_data_ = {0x00, 0x00, 0x00};
   io_ctrl_ = {0x00, 0x00, 0x00};
   pad_port_ = {};
+  team_player_ = {};
+  mega_mouse_ = {};
+  lightgun_ = {};
   frame_ = 0;
   current_line_ = 0;
   frame_start_line_ = 192;
@@ -251,8 +277,7 @@ void System::reset() {
   // 68000 cycles of the reset sequence that gpgx counts before the first
   // instruction: 31 reproduces the $9F21 read (30 to 32 all do).
   constexpr moira::i64 kBootCpuCycles = 31;
-  cpu_.setClock(
-      static_cast<moira::i64>(boot_master / kDivider68k + kBootCpuCycles));
+  cpu_.setClock(master_to_cpu_clock(boot_master) + kBootCpuCycles);
   refresh_due_ = cpu_.getClock() + kFirstRefresh;
   z80_master_ = boot_master;
 }
@@ -278,8 +303,7 @@ void System::soft_reset() {
   // with the reset frame).
   const std::uint64_t restart =
       frame_ * cycles_per_frame(config_.standard) + kSoftResetHold;
-  const auto start = static_cast<moira::i64>(
-      (restart + kDivider68k - 1) / kDivider68k); // first CPU cycle at or after
+  const auto start = master_to_cpu_clock(restart + kDivider68k - 1);
   cpu_.setClock(std::max(start, clock) + 31);
   update_irq();
 }
@@ -466,11 +490,9 @@ void System::run_frame() {
       // handler of level 4 or more runs then: there it waits for vint_cycle
       // itself (Sonic 1 DAC identities vs raster-bands 1, 9 and 10).
       const auto vint = line_start_master_ + vdp_.vint_cycle() - psi_;
-      run_cpu_until(static_cast<moira::i64>(
-          (vint - kVintLead + kDivider68k - 1) / kDivider68k));
+      run_cpu_until(master_to_cpu_clock(vint - kVintLead + kDivider68k - 1));
       if (((cpu_.getSR() >> 8) & 7U) >= kVintLeadMask)
-        run_cpu_until(
-            static_cast<moira::i64>((vint + kDivider68k - 1) / kDivider68k));
+        run_cpu_until(master_to_cpu_clock(vint + kDivider68k - 1));
       // The VDP holds the Z80 INT line for one scanline from the vertical
       // interrupt, whether or not the 68000 enables it (gpgx z80_int probe).
       vdp_.raise_vint();
@@ -494,6 +516,16 @@ void System::run_frame() {
     renderer_.render_line(vdp_, line);
     raise_sprite_flags();
     line_drawn_ = true;
+    if ((peripherals_[1] == PeripheralType::menacer ||
+         peripherals_[1] == PeripheralType::justifier) &&
+        lightgun_[1].y >= 0 &&
+        static_cast<std::uint32_t>(lightgun_[1].y) == line &&
+        lightgun_[1].x >= 0) {
+      const bool h40 = (vdp_.reg(12) & 1U) != 0;
+      const std::uint32_t origin = h40 ? kPixelOriginH40 : kPixelOriginH32;
+      const std::uint32_t dot = h40 ? 8U : 10U;
+      vdp_.latch_hv(origin + static_cast<std::uint32_t>(lightgun_[1].x) * dot);
+    }
     const std::uint64_t end_master = line_start_master_ + kCyclesPerLine;
     run_cpu_until_master(end_master);
     if (index + 1 == lines) {
@@ -523,11 +555,18 @@ void System::run_frame() {
       raise_sprite_flags();
     }
     line_drawn_ = false;
+    if (svp_.present())
+      svp_.run_cycles(config_.standard == Standard::pal ? 1470 : 1463);
   }
   ym_.run_to(frame_master + cycles_per_frame(config_.standard));
   psg_.run_to(frame_master + cycles_per_frame(config_.standard));
   mixer_.push(ym_.samples(), psg_.samples(), ym_.raw_samples(),
               psg_.raw_samples());
+  if (pico_.present()) {
+    const auto base = mixer_.output();
+    pico_audio_.assign(base.begin(), base.end());
+    pico_.mix_adpcm(pico_audio_, 48000);
+  }
   for (const auto &active : cheats_) {
     if (!cheat_targets_ram(active.cheat))
       continue;
@@ -586,8 +625,214 @@ void System::refresh_cheats() {
 }
 
 void System::set_pad(unsigned port, std::uint16_t pressed) noexcept {
-  if (port < pads_.size())
+  if (port < pads_.size()) {
     pads_[port] = pressed;
+  }
+  if ((port == 2U || port == 3U) && jcart_.present()) {
+    jcart_.set_pad(port - 2U, pressed);
+  }
+}
+
+void System::set_peripheral(unsigned port, PeripheralType type) noexcept {
+  if (port >= 2U)
+    return;
+  peripherals_[port] = type;
+  if (type == PeripheralType::three_button)
+    config_.pads[port] = PadType::three_button;
+  else if (type == PeripheralType::six_button)
+    config_.pads[port] = PadType::six_button;
+  team_player_[port] = {};
+  mega_mouse_[port] = {};
+  lightgun_[port] = {};
+}
+
+void System::set_mouse_state(unsigned port, std::int16_t dx, std::int16_t dy,
+                             std::uint8_t buttons) noexcept {
+  if (port >= 2U)
+    return;
+  mega_mouse_[port].dx = dx;
+  mega_mouse_[port].dy = dy;
+  mega_mouse_[port].buttons = buttons & 0x0FU;
+}
+
+void System::set_lightgun_state(unsigned port, std::int16_t x, std::int16_t y,
+                                std::uint8_t buttons) noexcept {
+  if (port >= 2U)
+    return;
+  lightgun_[port].x = x;
+  lightgun_[port].y = y;
+  lightgun_[port].buttons = buttons & 0x0FU;
+}
+
+void System::set_m68k_overclock(std::uint16_t pct) noexcept {
+  const std::uint16_t clamped = std::clamp<std::uint16_t>(pct, 100, 400);
+  if (clamped == m68k_overclock_pct_)
+    return;
+  const std::uint64_t master = cpu_master();
+  m68k_overclock_pct_ = clamped;
+  cpu_.setClock(master_to_cpu_clock(master > psi_ ? master - psi_ : 0));
+  refresh_due_ = cpu_.getClock() + kFirstRefresh;
+}
+
+std::uint8_t System::io_read_pad(unsigned port,
+                                 std::uint16_t pressed) noexcept {
+  const std::uint8_t out = io_data_[port];
+  const std::uint8_t ctrl = io_ctrl_[port];
+  const bool six = config_.pads[port] == PadType::six_button ||
+                   peripherals_[port] == PeripheralType::four_way_play;
+  pad_settle(port, cpu_master());
+  const bool th = pad_port_[port].th;
+  const unsigned phase = six ? pad_port_[port].phase : 0;
+  std::uint8_t in;
+  if (six && th && phase == 3) { // C B mode X Y Z
+    in = static_cast<std::uint8_t>(
+        ((pressed & kPadZ) ? 0 : 0x01) | ((pressed & kPadY) ? 0 : 0x02) |
+        ((pressed & kPadX) ? 0 : 0x04) | ((pressed & kPadMode) ? 0 : 0x08) |
+        ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) | 0x40);
+  } else if (six && !th && phase >= 2 && phase <= 3) {
+    in = static_cast<std::uint8_t>((phase == 2 ? 0x00 : 0x0F) |
+                                   ((pressed & kPadA) ? 0 : 0x10) |
+                                   ((pressed & kPadStart) ? 0 : 0x20));
+  } else if (th) { // C B right left down up
+    in = static_cast<std::uint8_t>(
+        ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
+        ((pressed & kPadLeft) ? 0 : 0x04) | ((pressed & kPadRight) ? 0 : 0x08) |
+        ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) | 0x40);
+  } else { // start A 0 0 down up
+    in = static_cast<std::uint8_t>(
+        ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
+        ((pressed & kPadA) ? 0 : 0x10) | ((pressed & kPadStart) ? 0 : 0x20));
+  }
+  in |= 0x40; // TH as an input reads high (pull-up), whatever the phase
+  return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+}
+
+std::uint8_t System::io_read_team_player(unsigned port) noexcept {
+  const std::uint8_t out = io_data_[port];
+  const std::uint8_t ctrl = io_ctrl_[port];
+  const auto &tp = team_player_[port];
+  const bool th = ((ctrl & 0x40U) != 0) ? ((out & 0x40U) != 0) : true;
+  if (th) {
+    const std::uint8_t in = 0x73U;
+    return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+  }
+  std::uint8_t nibble = 0x0FU;
+  switch (tp.index) {
+  case 0:
+    nibble = 0x0FU;
+    break;
+  case 1:
+  case 2:
+    nibble = 0x00U;
+    break;
+  case 3:
+  case 4:
+  case 5:
+  case 6:
+    nibble = 0x01U; // 6-button pad on each Team Player tap
+    break;
+  default: {
+    const unsigned offset = static_cast<unsigned>(tp.index - 7U);
+    const unsigned tap = offset / 3U;
+    const unsigned part = offset % 3U;
+    if (tap < 4U) {
+      const std::uint16_t p = pads_[tap];
+      if (part == 0U)
+        nibble = static_cast<std::uint8_t>(~p & 0x0FU);
+      else if (part == 1U)
+        nibble = static_cast<std::uint8_t>(~(p >> 4U) & 0x0FU);
+      else
+        nibble = static_cast<std::uint8_t>(~(p >> 8U) & 0x0FU);
+    }
+    break;
+  }
+  }
+  const std::uint8_t handshake =
+      static_cast<std::uint8_t>((tp.tr ? 0x30U : 0x00U));
+  const std::uint8_t in = static_cast<std::uint8_t>(0x40U | handshake | nibble);
+  return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+}
+
+std::uint8_t System::io_read_mega_mouse(unsigned port) noexcept {
+  const std::uint8_t out = io_data_[port];
+  const std::uint8_t ctrl = io_ctrl_[port];
+  const auto &ms = mega_mouse_[port];
+  const bool th = ((ctrl & 0x40U) != 0) ? ((out & 0x40U) != 0) : true;
+  if (th) {
+    const std::uint8_t in = 0x70U; // ID high nibble 0, TL=1, TR=1, TH=1
+    return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+  }
+  std::uint8_t nibble = 0x0FU;
+  const std::int16_t dx = ms.latched_dx;
+  const std::int16_t dy = ms.latched_dy;
+  switch (ms.index) {
+  case 0:
+    nibble = 0x00U;
+    break;
+  case 1:
+    nibble = 0x0BU; // Mega Mouse ID
+    break;
+  case 2:
+  case 3:
+    nibble = 0x0FU;
+    break;
+  case 4: {
+    const std::uint8_t x_sign = dx < 0 ? 0x01U : 0x00U;
+    const std::uint8_t y_sign = dy < 0 ? 0x02U : 0x00U;
+    const std::uint8_t x_over = (dx > 255 || dx < -256) ? 0x04U : 0x00U;
+    const std::uint8_t y_over = (dy > 255 || dy < -256) ? 0x08U : 0x00U;
+    nibble = static_cast<std::uint8_t>(x_sign | y_sign | x_over | y_over);
+    break;
+  }
+  case 5:
+    nibble = static_cast<std::uint8_t>(ms.latched_buttons & 0x0FU);
+    break;
+  case 6:
+    nibble = static_cast<std::uint8_t>((static_cast<std::uint16_t>(dx) >> 4U) &
+                                       0x0FU);
+    break;
+  case 7:
+    nibble = static_cast<std::uint8_t>(static_cast<std::uint16_t>(dx) & 0x0FU);
+    break;
+  case 8:
+    nibble = static_cast<std::uint8_t>((static_cast<std::uint16_t>(dy) >> 4U) &
+                                       0x0FU);
+    break;
+  case 9:
+    nibble = static_cast<std::uint8_t>(static_cast<std::uint16_t>(dy) & 0x0FU);
+    break;
+  default:
+    nibble = 0x0FU;
+    break;
+  }
+  const std::uint8_t handshake =
+      static_cast<std::uint8_t>(ms.tr ? 0x30U : 0x00U);
+  const std::uint8_t in = static_cast<std::uint8_t>(0x40U | handshake | nibble);
+  return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+}
+
+std::uint8_t System::io_read_lightgun(unsigned port) noexcept {
+  const std::uint8_t out = io_data_[port];
+  const std::uint8_t ctrl = io_ctrl_[port];
+  const auto &gun = lightgun_[port];
+  std::uint8_t in = 0x7FU;
+  if (peripherals_[port] == PeripheralType::menacer) {
+    // Menacer: active-high buttons on D0..D3 (Trigger, B, C, Start).
+    in = static_cast<std::uint8_t>(0x40U | (gun.buttons & 0x0FU));
+  } else {
+    // Konami Justifier: when TL=0 or TH=0, ID=0 and active-low
+    // Trigger(0)/Start(1).
+    const bool tl = ((ctrl & 0x10U) != 0) ? ((out & 0x10U) != 0) : true;
+    const bool th = ((ctrl & 0x40U) != 0) ? ((out & 0x40U) != 0) : true;
+    if (!tl || !th) {
+      const std::uint8_t btns =
+          static_cast<std::uint8_t>(~(gun.buttons & 0x03U) & 0x03U);
+      in = static_cast<std::uint8_t>(0x40U | btns);
+    } else {
+      in = 0x7FU;
+    }
+  }
+  return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
 }
 
 // Pad port: 3 button protocol. TH (bit 6) selects the half of the buttons.
@@ -598,39 +843,23 @@ std::uint8_t System::io_read(std::uint32_t offset) noexcept {
   case 0x03:
   case 0x05: {
     const unsigned port = (offset - 3) / 2;
-    const std::uint8_t out = io_data_[port];
-    const std::uint8_t ctrl = io_ctrl_[port];
-    const std::uint16_t pressed = pads_[port];
-    const bool six = config_.pads[port] == PadType::six_button;
-    pad_settle(port, cpu_master());
-    const bool th = pad_port_[port].th;
-    const unsigned phase = six ? pad_port_[port].phase : 0;
-    std::uint8_t in;
-    if (six && th && phase == 3) { // C B mode X Y Z
-      in = static_cast<std::uint8_t>(
-          ((pressed & kPadZ) ? 0 : 0x01) | ((pressed & kPadY) ? 0 : 0x02) |
-          ((pressed & kPadX) ? 0 : 0x04) | ((pressed & kPadMode) ? 0 : 0x08) |
-          ((pressed & kPadB) ? 0 : 0x10) | ((pressed & kPadC) ? 0 : 0x20) |
-          0x40);
-    } else if (six && !th && phase >= 2 && phase <= 3) {
-      // start A and, in place of the directions, the ID of the six-button pad
-      // (0000) in the second low half and 1111 in the third
-      in = static_cast<std::uint8_t>((phase == 2 ? 0x00 : 0x0F) |
-                                     ((pressed & kPadA) ? 0 : 0x10) |
-                                     ((pressed & kPadStart) ? 0 : 0x20));
-    } else if (th) { // C B right left down up
-      in = static_cast<std::uint8_t>(
-          ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
-          ((pressed & kPadLeft) ? 0 : 0x04) |
-          ((pressed & kPadRight) ? 0 : 0x08) | ((pressed & kPadB) ? 0 : 0x10) |
-          ((pressed & kPadC) ? 0 : 0x20) | 0x40);
-    } else { // start A 0 0 down up
-      in = static_cast<std::uint8_t>(
-          ((pressed & kPadUp) ? 0 : 0x01) | ((pressed & kPadDown) ? 0 : 0x02) |
-          ((pressed & kPadA) ? 0 : 0x10) | ((pressed & kPadStart) ? 0 : 0x20));
+    if (peripherals_[port] == PeripheralType::team_player)
+      return io_read_team_player(port);
+    if (peripherals_[port] == PeripheralType::mega_mouse)
+      return io_read_mega_mouse(port);
+    if (peripherals_[port] == PeripheralType::menacer ||
+        peripherals_[port] == PeripheralType::justifier)
+      return io_read_lightgun(port);
+    if (peripherals_[0] == PeripheralType::four_way_play &&
+        peripherals_[1] == PeripheralType::four_way_play) {
+      if (port == 1U) {
+        return static_cast<std::uint8_t>((io_data_[1] & io_ctrl_[1]) |
+                                         (0x7FU & ~io_ctrl_[1]));
+      }
+      const unsigned selected = (io_data_[1] >> 4U) & 0x03U;
+      return io_read_pad(0U, pads_[selected]);
     }
-    in |= 0x40; // TH as an input reads high (pull-up), whatever the phase
-    return static_cast<std::uint8_t>((out & ctrl) | (in & ~ctrl));
+    return io_read_pad(port, pads_[port]);
   }
   case 0x07:
     return static_cast<std::uint8_t>((io_data_[2] & io_ctrl_[2]) |
@@ -691,6 +920,51 @@ void System::pad_settle(unsigned port, std::uint64_t now) noexcept {
 
 void System::pad_notify(unsigned port, bool control_write,
                         std::uint64_t now) noexcept {
+  if (peripherals_[port] == PeripheralType::team_player) {
+    const bool output = (io_ctrl_[port] & 0x40U) != 0;
+    const bool th = output ? (io_data_[port] & 0x40U) != 0 : true;
+    const bool tr_out = (io_ctrl_[port] & 0x20U) != 0;
+    const bool tr = tr_out ? (io_data_[port] & 0x20U) != 0 : true;
+    auto &tp = team_player_[port];
+    if (th) {
+      tp.index = 0;
+      tp.tr = true;
+    } else if (tp.th && !th) {
+      tp.index = 0;
+      tp.tr = tr;
+    } else if (tr != tp.tr) {
+      tp.tr = tr;
+      if (tp.index < 32U)
+        ++tp.index;
+    }
+    tp.th = th;
+    return;
+  }
+  if (peripherals_[port] == PeripheralType::mega_mouse) {
+    const bool output = (io_ctrl_[port] & 0x40U) != 0;
+    const bool th = output ? (io_data_[port] & 0x40U) != 0 : true;
+    const bool tr_out = (io_ctrl_[port] & 0x20U) != 0;
+    const bool tr = tr_out ? (io_data_[port] & 0x20U) != 0 : true;
+    auto &ms = mega_mouse_[port];
+    if (th) {
+      ms.index = 0;
+      ms.tr = true;
+    } else if (ms.th && !th) {
+      ms.index = 1;
+      ms.tr = tr;
+      ms.latched_dx = ms.dx;
+      ms.latched_dy = ms.dy;
+      ms.latched_buttons = ms.buttons;
+      ms.dx = 0;
+      ms.dy = 0;
+    } else if (tr != ms.tr) {
+      ms.tr = tr;
+      if (ms.index < 12U)
+        ++ms.index;
+    }
+    ms.th = th;
+    return;
+  }
   pad_settle(port, now);
   auto &pad = pad_port_[port];
   const bool output = (io_ctrl_[port] & 0x40U) != 0;
@@ -1147,8 +1421,27 @@ std::vector<std::uint8_t> System::save_state() const {
     w.u64(pad.edge_at);
     w.u64(pad.pull_up_at);
   }
+  for (std::size_t i = 0; i < 2; ++i) {
+    w.u8(static_cast<std::uint8_t>(peripherals_[i]));
+    w.u8(team_player_[i].index);
+    w.boolean(team_player_[i].th);
+    w.boolean(team_player_[i].tr);
+    w.u8(mega_mouse_[i].index);
+    w.boolean(mega_mouse_[i].th);
+    w.boolean(mega_mouse_[i].tr);
+    w.u16(static_cast<std::uint16_t>(mega_mouse_[i].dx));
+    w.u16(static_cast<std::uint16_t>(mega_mouse_[i].dy));
+    w.u16(static_cast<std::uint16_t>(mega_mouse_[i].latched_dx));
+    w.u16(static_cast<std::uint16_t>(mega_mouse_[i].latched_dy));
+    w.u8(mega_mouse_[i].buttons);
+    w.u8(mega_mouse_[i].latched_buttons);
+    w.u16(static_cast<std::uint16_t>(lightgun_[i].x));
+    w.u16(static_cast<std::uint16_t>(lightgun_[i].y));
+    w.u8(lightgun_[i].buttons);
+  }
   w.u16(ym_addr_);
   w.u64(ym_busy_until_);
+  w.u16(m68k_overclock_pct_);
 
   // Components.
   cpu_.save(w);
@@ -1167,6 +1460,12 @@ std::vector<std::uint8_t> System::save_state() const {
     jcart_.save(w);
   if (flash_.present())
     flash_.save(w);
+  if (svp_.present())
+    svp_.save(w);
+  if (pico_.present())
+    pico_.save(w);
+  if (unlicensed_.present())
+    unlicensed_.save(w);
   w.u32(kStateEnd);
   return out;
 }
@@ -1230,8 +1529,32 @@ bool System::read_state(std::span<const std::uint8_t> state) {
     pad.edge_at = r.u64();
     pad.pull_up_at = r.u64();
   }
+  for (std::size_t i = 0; i < 2; ++i) {
+    const auto p = r.u8();
+    if (p > static_cast<std::uint8_t>(PeripheralType::justifier))
+      return false;
+    peripherals_[i] = static_cast<PeripheralType>(p);
+    team_player_[i].index = r.u8();
+    team_player_[i].th = r.boolean();
+    team_player_[i].tr = r.boolean();
+    mega_mouse_[i].index = r.u8();
+    mega_mouse_[i].th = r.boolean();
+    mega_mouse_[i].tr = r.boolean();
+    mega_mouse_[i].dx = static_cast<std::int16_t>(r.u16());
+    mega_mouse_[i].dy = static_cast<std::int16_t>(r.u16());
+    mega_mouse_[i].latched_dx = static_cast<std::int16_t>(r.u16());
+    mega_mouse_[i].latched_dy = static_cast<std::int16_t>(r.u16());
+    mega_mouse_[i].buttons = r.u8();
+    mega_mouse_[i].latched_buttons = r.u8();
+    lightgun_[i].x = static_cast<std::int16_t>(r.u16());
+    lightgun_[i].y = static_cast<std::int16_t>(r.u16());
+    lightgun_[i].buttons = r.u8();
+  }
   ym_addr_ = r.u16();
   ym_busy_until_ = r.u64();
+  m68k_overclock_pct_ = r.u16();
+  if (m68k_overclock_pct_ < 100 || m68k_overclock_pct_ > 400)
+    return false;
   if (current_line_ >= lines_per_frame(config_.standard) ||
       frame_start_line_ >= lines_per_frame(config_.standard) ||
       z80_bank_ > 0x1FF)
@@ -1253,6 +1576,12 @@ bool System::read_state(std::span<const std::uint8_t> state) {
     jcart_.load(r);
   if (flash_.present())
     flash_.load(r);
+  if (svp_.present())
+    svp_.load(r);
+  if (pico_.present())
+    pico_.load(r);
+  if (unlicensed_.present())
+    unlicensed_.load(r);
   if (r.u32() != kStateEnd || !r.finished())
     return false;
   // Per frame outputs are rebuilt by the next frame.

@@ -2,6 +2,8 @@
 #include <doctest/doctest.h>
 
 #include "md/bus.hpp"
+#include "md/input.hpp"
+#include "md/md_backend.hpp"
 #include "md/special_cart.hpp"
 #include "md/system.hpp"
 
@@ -281,4 +283,223 @@ TEST_CASE("Lock-On Sonic & Knuckles + Sonic 2 UPMEM and Sonic 3 mapping") {
   // Enable UPMEM patch via $A130F1 bit 0
   bus.write8(0xA130F1, 0x01);
   CHECK(bus.read8(0x300000) == 0x77);
+}
+
+TEST_CASE(
+    "detect_special_cart identifies I2C, SPI and Microwire EEPROMs by serial") {
+  auto make_rom_with_serial = [](std::string_view serial) {
+    std::vector<std::uint8_t> rom(0x200, 0);
+    std::copy(serial.begin(), serial.end(), rom.begin() + 0x180);
+    return rom;
+  };
+
+  const auto i2c = detect_special_cart(make_rom_with_serial("GM G-4060   -00"));
+  CHECK(i2c.eeprom.protocol == EepromProtocol::i2c);
+  CHECK(i2c.eeprom.size_bytes == 128);
+
+  const auto spi = detect_special_cart(make_rom_with_serial("GM T-120106 -00"));
+  CHECK(spi.eeprom.protocol == EepromProtocol::spi);
+  CHECK(spi.eeprom.size_bytes == 512);
+
+  const auto mw = detect_special_cart(make_rom_with_serial("GM T-120146 -00"));
+  CHECK(mw.eeprom.protocol == EepromProtocol::microwire);
+  CHECK(mw.jcart == true);
+}
+
+TEST_CASE(
+    "SVP SSP1601 executes instructions, updates DRAM, XST and savestate") {
+  std::vector<std::uint8_t> rom(0x2000, 0x00);
+  const std::string vr_serial = "GM MK-1229 -00";
+  std::copy(vr_serial.begin(), vr_serial.end(), rom.begin() + 0x180);
+  const auto detected = detect_special_cart(rom);
+  CHECK(detected.svp);
+
+  Svp svp;
+  svp.init(rom);
+  REQUIRE(svp.present());
+
+  // Build synthetic SSP1601 program at PC = $0400 (ROM byte offset $0800):
+  //   ld X, #0x0010      (0x1210 -> hi=0x09, d=1 -> 0x1210, imm 0x0010)
+  //   ld Y, #0x0020      (0x1220, imm 0x0020)
+  //   mld                (0x9800 -> hi=0x4C)
+  //   mpya               (0x9400 -> hi=0x4A) -> A += 0x10 * 0x20 * 2 = 0x0400
+  //   (in AL, P>>16 = 0) ld X, #0x0100      (0x1210, imm 0x0100) ld Y, #0x0100
+  //   (0x1220, imm 0x0100) -> P = 0x20000 -> P>>16 = 2 mpya (0x9400) -> A_hi =
+  //   2 ld PMC, #0x0008    (0x12E0, imm 0x0008) ld PMC, #0x0000    (0x12E0, imm
+  //   0x0000) -> PMC addr = 8 ld PM0, A          (0x1283 -> hi=0x00, d=8, s=3
+  //   -> 0x0083) -> DRAM[8] = 2 ld XST, #0xCAFE    (0x12D0, imm 0xCAFE) halt
+  //   (0xFC00 -> hi=0x7E)
+  auto put_rom_word = [&](std::size_t word_addr, std::uint16_t w) {
+    rom[word_addr * 2] = static_cast<std::uint8_t>(w >> 8);
+    rom[word_addr * 2 + 1] = static_cast<std::uint8_t>(w & 0xFFU);
+  };
+  std::size_t p = 0x0400;
+  put_rom_word(p++, 0x1210);
+  put_rom_word(p++, 0x0010);
+  put_rom_word(p++, 0x1220);
+  put_rom_word(p++, 0x0020);
+  put_rom_word(p++, 0x9800);
+  put_rom_word(p++, 0x9400);
+  put_rom_word(p++, 0x1210);
+  put_rom_word(p++, 0x0100);
+  put_rom_word(p++, 0x1220);
+  put_rom_word(p++, 0x0100);
+  put_rom_word(p++, 0x9400);
+  put_rom_word(p++, 0x12E0);
+  put_rom_word(p++, 0x0008);
+  put_rom_word(p++, 0x12E0);
+  put_rom_word(p++, 0x0000);
+  put_rom_word(p++, 0x0083);
+  put_rom_word(p++, 0x12D0);
+  put_rom_word(p++, 0xCAFE);
+  put_rom_word(p++, 0xFC00);
+
+  svp.run_cycles(64);
+  CHECK(svp.halted());
+  CHECK(svp.xst() == 0xCAFE);
+  CHECK(svp.read16(0xA15000U) == 0xCAFE);
+  CHECK(svp.read16(0x300010U) == 2); // DRAM[8] -> 68k addr $300010
+  CHECK(svp.read16(0x390010U) == 2); // Polygon tile translation view
+
+  // Savestate round-trip
+  std::vector<std::uint8_t> saved;
+  StateWriter w(saved);
+  svp.save(w);
+
+  Svp restored;
+  StateReader r(saved);
+  restored.load(r);
+  CHECK(r.finished());
+  CHECK(restored.xst() == 0xCAFE);
+  CHECK(restored.read16(0x300010U) == 2);
+  CHECK(restored.halted());
+}
+
+TEST_CASE(
+    "J-Cart exposes 4 controller ports via NativeBackend and apply_input") {
+  std::vector<std::uint8_t> rom(0x2000, 0x00);
+  const std::string sega = "SEGA MEGA DRIVE ";
+  std::copy(sega.begin(), sega.end(), rom.begin() + 0x100);
+  const std::string serial = "GM T-120066 -00";
+  std::copy(serial.begin(), serial.end(), rom.begin() + 0x180);
+  // Minimal 68k vectors: SP=$00FFFE00, PC=$00000200, BRA.S -2 at $0200
+  rom[0] = 0x00;
+  rom[1] = 0xFF;
+  rom[2] = 0xFE;
+  rom[3] = 0x00;
+  rom[4] = 0x00;
+  rom[5] = 0x00;
+  rom[6] = 0x02;
+  rom[7] = 0x00;
+  rom[0x1A4] = 0x00;
+  rom[0x1A5] = 0x00;
+  rom[0x1A6] = 0x1F;
+  rom[0x1A7] = 0xFF;
+  rom[0x200] = 0x60;
+  rom[0x201] = 0xFE;
+
+  std::vector<std::uint8_t> mem(65536, 0);
+  auto backend = tessera::md::make_backend(
+      "megadrive", tessera::wire::View{rom.data(), rom.size()},
+      tessera::wire::View{mem.data(), mem.size()});
+  CHECK(backend->input_layout() == tessera::kJCartInputLayout);
+
+  tessera::InputState inputs{};
+  // Press Start (index 7) on port 2 and Up (index 0) on port 3
+  inputs[2 * tessera::kPadControls + 7] = 1;
+  inputs[3 * tessera::kPadControls + 0] = 1;
+  backend->step(inputs);
+  CHECK(backend->latched_inputs()[2 * tessera::kPadControls + 7] == 1);
+  CHECK(backend->latched_inputs()[3 * tessera::kPadControls + 0] == 1);
+}
+
+TEST_CASE("detect_special_cart identifies Sonic & Knuckles Lock-On and "
+          "FlashCart programs") {
+  std::vector<std::uint8_t> sk_rom(0x2000, 0x00);
+  const std::string sega = "SEGA MEGA DRIVE ";
+  std::copy(sega.begin(), sega.end(), sk_rom.begin() + 0x100);
+  const std::string sk_serial = "GM MK-1563 -00";
+  std::copy(sk_serial.begin(), sk_serial.end(), sk_rom.begin() + 0x180);
+
+  const auto sc = detect_special_cart(sk_rom);
+  CHECK(sc.lock_on);
+
+  MachineConfig cfg = MachineConfig::for_region(Region::usa);
+  cfg.mapper = Mapper::lock_on_s3;
+  System sys(sk_rom, cfg);
+  std::vector<std::uint8_t> s3_rom(0x100000, 0x5A);
+  sys.attach_lock_on_rom(s3_rom);
+  CHECK(sys.bus().read8(0x200000U) == 0x5AU);
+}
+
+TEST_CASE("UnlicensedMapper table supports Realtec, Radica, SquirrelKing, "
+          "TopFighter and savestate") {
+  auto make_unlicensed_rom = [](std::string_view title) {
+    std::vector<std::uint8_t> rom(0x80000, 0x00);
+    std::copy(title.begin(), title.end(), rom.begin() + 0x120);
+    // Mark each 128 KiB / 64 KiB bank with a distinct byte
+    for (std::size_t b = 0; b < 8; ++b) {
+      rom[b * 0x10000] = static_cast<std::uint8_t>(0x10 + b);
+    }
+    return rom;
+  };
+
+  // Realtec
+  {
+    const auto rom = make_unlicensed_rom("REALTEC CART");
+    const auto sc = detect_special_cart(rom);
+    CHECK(sc.unlicensed == UnlicensedKind::realtec);
+    UnlicensedMapper m;
+    m.init(sc.unlicensed, rom);
+    m.write8(0x402000U, 0x02U);
+    m.write8(0x404000U, 0x01U); // bank = 3 -> 3 * 0x20000 = 0x60000
+    m.write8(0x400000U, 0x01U); // enable
+    CHECK(m.handles_read(0x000000U));
+    CHECK(m.read8(0x000000U) == 0x16U);
+  }
+
+  // Radica multi-cart
+  {
+    const auto rom = make_unlicensed_rom("RADICA 6-IN-1");
+    const auto sc = detect_special_cart(rom);
+    CHECK(sc.unlicensed == UnlicensedKind::radica_multicart);
+    UnlicensedMapper m;
+    m.init(sc.unlicensed, rom);
+    m.write8(0xA13004U, 0x00U); // bank = 2
+    CHECK(m.handles_read(0x000000U));
+    CHECK(m.read8(0x000000U) == 0x12U);
+  }
+
+  // SquirrelKing protection latch + savestate
+  {
+    const auto rom = make_unlicensed_rom("SQUIRREL KING");
+    const auto sc = detect_special_cart(rom);
+    CHECK(sc.unlicensed == UnlicensedKind::squirrel_king);
+    UnlicensedMapper m;
+    m.init(sc.unlicensed, rom);
+    m.write8(0x400001U, 0x77U);
+    CHECK(m.read8(0x400005U) == 0x77U);
+
+    std::vector<std::uint8_t> buf;
+    StateWriter w(buf);
+    m.save(w);
+    UnlicensedMapper m2;
+    m2.init(UnlicensedKind::none, rom);
+    StateReader r(buf);
+    m2.load(r);
+    CHECK(r.finished());
+    CHECK(m2.read8(0x400005U) == 0x77U);
+  }
+
+  // TopFighter
+  {
+    const auto rom = make_unlicensed_rom("TOP FIGHTER");
+    const auto sc = detect_special_cart(rom);
+    CHECK(sc.unlicensed == UnlicensedKind::top_fighter);
+    UnlicensedMapper m;
+    m.init(sc.unlicensed, rom);
+    m.write8(0x600000U, 0x01U);
+    CHECK(m.handles_read(0x200000U));
+    CHECK(m.read8(0x200000U) == 0x14U);
+  }
 }

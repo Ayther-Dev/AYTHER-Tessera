@@ -71,6 +71,22 @@ void Bus::write_mapper(std::uint32_t a, std::uint8_t value) noexcept {
 
 std::uint8_t Bus::read8(std::uint32_t address) {
   const std::uint32_t a = address & kMask;
+  if (mcd_ && (a < 0x800000U || (a >= 0xA12000U && a <= 0xA1202FU))) {
+    return mcd_->mcd_read8(a);
+  }
+  if (svp_ && svp_->present() &&
+      ((a >= 0x300000U && a <= 0x31FFFFU) ||
+       (a >= 0x390000U && a <= 0x39FFFFU) ||
+       (a >= 0xA15000U && a <= 0xA1500FU))) {
+    const std::uint16_t w = svp_->read16(a);
+    return static_cast<std::uint8_t>((a & 1U) ? w : (w >> 8));
+  }
+  if (unlicensed_ && unlicensed_->present() && unlicensed_->handles_read(a)) {
+    return unlicensed_->read8(a);
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    return pico_->read8(a);
+  }
   switch (const Target t = classify(a)) {
   case Target::rom: {
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a)) {
@@ -114,6 +130,24 @@ std::uint8_t Bus::read8(std::uint32_t address) {
 
 std::uint16_t Bus::read16(std::uint32_t address) {
   const std::uint32_t a = address & kMask & ~1U;
+  if (mcd_ && (a < 0x800000U || (a >= 0xA12000U && a <= 0xA1202FU))) {
+    return mcd_->mcd_read16(a);
+  }
+  if (svp_ && svp_->present() &&
+      ((a >= 0x300000U && a <= 0x31FFFFU) ||
+       (a >= 0x390000U && a <= 0x39FFFFU) ||
+       (a >= 0xA15000U && a <= 0xA1500FU))) {
+    return svp_->read16(a);
+  }
+  if (unlicensed_ && unlicensed_->present() &&
+      (unlicensed_->handles_read(a) || unlicensed_->handles_read(a + 1U))) {
+    return static_cast<std::uint16_t>((unlicensed_->read8(a) << 8) |
+                                      unlicensed_->read8(a + 1U));
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    return static_cast<std::uint16_t>((pico_->read8(a) << 8) |
+                                      pico_->read8(a + 1U));
+  }
   switch (const Target t = classify(a)) {
   case Target::rom: {
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a))
@@ -171,6 +205,24 @@ std::uint32_t Bus::read32(std::uint32_t address) {
 
 void Bus::write8(std::uint32_t address, std::uint8_t value) {
   const std::uint32_t a = address & kMask;
+  if (mcd_ && (a < 0x800000U || (a >= 0xA12000U && a <= 0xA1202FU))) {
+    mcd_->mcd_write8(a, value);
+    return;
+  }
+  if (svp_ && svp_->present() &&
+      ((a >= 0x300000U && a <= 0x31FFFFU) ||
+       (a >= 0xA15000U && a <= 0xA1500FU))) {
+    svp_->write16(a, (a & 1U) ? value : static_cast<std::uint16_t>(value << 8));
+    return;
+  }
+  if (unlicensed_ && unlicensed_->present() && unlicensed_->handles_write(a)) {
+    unlicensed_->write8(a, value);
+    return;
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    pico_->write8(a, value);
+    return;
+  }
   switch (const Target t = classify(a)) {
   case Target::rom:
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a)) {
@@ -204,6 +256,27 @@ void Bus::write8(std::uint32_t address, std::uint8_t value) {
 
 void Bus::write16(std::uint32_t address, std::uint16_t value) {
   const std::uint32_t a = address & kMask & ~1U;
+  if (mcd_ && (a < 0x800000U || (a >= 0xA12000U && a <= 0xA1202FU))) {
+    mcd_->mcd_write16(a, value);
+    return;
+  }
+  if (svp_ && svp_->present() &&
+      ((a >= 0x300000U && a <= 0x31FFFFU) ||
+       (a >= 0xA15000U && a <= 0xA1500FU))) {
+    svp_->write16(a, value);
+    return;
+  }
+  if (unlicensed_ && unlicensed_->present() &&
+      (unlicensed_->handles_write(a) || unlicensed_->handles_write(a + 1U))) {
+    unlicensed_->write8(a, static_cast<std::uint8_t>(value >> 8));
+    unlicensed_->write8(a + 1U, static_cast<std::uint8_t>(value));
+    return;
+  }
+  if (pico_ && pico_->present() && Pico::handles_addr(a)) {
+    pico_->write8(a, static_cast<std::uint8_t>(value >> 8));
+    pico_->write8(a + 1U, static_cast<std::uint8_t>(value));
+    return;
+  }
   switch (const Target t = classify(a)) {
   case Target::rom:
     if (jcart_ && jcart_->present() && JCart::is_jcart_addr(a)) {

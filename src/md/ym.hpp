@@ -5,6 +5,7 @@
 // run up to that cycle first, so timers and the sample stream depend only on
 // the sequence of (cycle, access) pairs.
 #pragma once
+#include "md/machine.hpp"
 #include "md/state_io.hpp"
 
 #include <cstdint>
@@ -59,6 +60,11 @@ public:
   /// It acts on the sample sum only; it is not part of the chip state.
   void set_mute(std::uint8_t mask) noexcept;
   std::uint8_t mute() const noexcept;
+
+  /// Chip variant (TP-701.3): discrete YM2612 (ladder effect) or CMOS
+  /// YM3438 ASIC (no ladder discontinuity).
+  void set_variant(YmVariant variant) noexcept;
+  YmVariant variant() const noexcept;
 
   /// Savestate: the chip (ymfm save_restore), the clock and the timers.
   void save(StateWriter &w) const;

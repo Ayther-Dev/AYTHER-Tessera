@@ -54,15 +54,15 @@ TEST_CASE("work RAM is cleared by a hard reset only through reset()") {
 }
 
 TEST_CASE("the I/O version register reports region and standard") {
-  System usa(tessera::testrom::vint_counter_rom(),
-             MachineConfig::for_region(Region::usa));
-  CHECK(usa.io_version() == 0xA0);
-  System eu(tessera::testrom::vint_counter_rom(),
-            MachineConfig::for_region(Region::europe));
-  CHECK(eu.io_version() == 0xE0);
-  System jp(tessera::testrom::vint_counter_rom(),
-            MachineConfig::for_region(Region::japan));
-  CHECK(jp.io_version() == 0x20);
+  auto usa = std::make_unique<System>(tessera::testrom::vint_counter_rom(),
+                                      MachineConfig::for_region(Region::usa));
+  CHECK(usa->io_version() == 0xA0);
+  auto eu = std::make_unique<System>(tessera::testrom::vint_counter_rom(),
+                                     MachineConfig::for_region(Region::europe));
+  CHECK(eu->io_version() == 0xE0);
+  auto jp = std::make_unique<System>(tessera::testrom::vint_counter_rom(),
+                                     MachineConfig::for_region(Region::japan));
+  CHECK(jp->io_version() == 0x20);
 }
 
 TEST_CASE("the Z80 bus request is granted at once") {

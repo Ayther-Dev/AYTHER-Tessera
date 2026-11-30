@@ -386,7 +386,7 @@ TEST_CASE("Control groups reject atomically and apply only at the next valid "
   reject(0, valid);
   reject(10, {});
   for (const auto bad : std::array<tessera_control_item_v1, 4>{
-           {{1, 1, 32}, {1, 99, 1}, {3, 1, 0}, {2, 1, 32}}}) {
+           {{1, 1, 32}, {1, 99, 1}, {99, 1, 0}, {2, 1, 32}}}) {
     const std::array<tessera_control_item_v1, 2> items{{valid[0], bad}};
     reject(10, items);
   }

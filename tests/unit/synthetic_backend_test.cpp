@@ -75,7 +75,7 @@ MachineState inspect_machine(const Bytes &bytes) {
 
 InputState inputs(std::uint32_t mask) {
   InputState result{};
-  for (unsigned index = 0; index < result.size(); ++index) {
+  for (unsigned index = 0; index < 32U && index < result.size(); ++index) {
     result[index] = static_cast<std::int32_t>((mask >> index) & 1U);
   }
   return result;
