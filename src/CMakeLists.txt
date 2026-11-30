@@ -18,7 +18,7 @@ if(TESSERA_BUILD_CLOWN_REFERENCE)
     add_subdirectory("${TESSERA_CLOWN_PRODUCT_SOURCE}" "${PROJECT_BINARY_DIR}/clown-product" EXCLUDE_FROM_ALL)
 endif()
 
-set(core_sources api/native_api.cpp backends/synthetic/synthetic_backend.cpp session/session.cpp
+set(core_sources api/native_api.cpp api/status_labels.cpp backends/synthetic/synthetic_backend.cpp session/session.cpp
     session/presentation_transaction.cpp session/session_restore.cpp
     persistence/state_format.cpp persistence/state_store.cpp
     observation/snapshot_store.cpp observation/event_stream.cpp

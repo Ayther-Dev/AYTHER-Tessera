@@ -1,4 +1,5 @@
 #include "api/call.hpp"
+#include "api/status_labels.hpp"
 #include "build_identity.hpp"
 #include "observation/region_table.hpp"
 #include "session/session.hpp"
@@ -56,74 +57,6 @@ std::array<tessera_backend_info_v1, kMaxRegistrations> backends() {
     std::copy(hash.begin(), hash.end(), v.build_id);
   }
   return values;
-}
-std::string status_text(tessera_status code) {
-  switch (code) {
-  case TESSERA_OK:
-    return "Operación completada";
-  case TESSERA_END_OF_TRACE:
-    return "Fin de traza";
-  case TESSERA_INVALID_ARGUMENT:
-    return "Argumento inválido";
-  case TESSERA_ABI_INCOMPATIBLE:
-    return "ABI incompatible";
-  case TESSERA_BUFFER_TOO_SMALL:
-    return "Buffer insuficiente";
-  case TESSERA_INVALID_HANDLE:
-    return "Identificador inválido";
-  case TESSERA_WRONG_STATE:
-    return "Estado incorrecto";
-  case TESSERA_UNSUPPORTED_CAPABILITY:
-    return "Capacidad no disponible";
-  case TESSERA_UNKNOWN_CONTENT:
-    return "Contenido desconocido";
-  case TESSERA_AMBIGUOUS_CONTENT:
-    return "Contenido ambiguo";
-  case TESSERA_INVALID_CONTENT:
-    return "Contenido inválido";
-  case TESSERA_IMPLEMENTATION_UNAVAILABLE:
-    return "Implementación no disponible";
-  case TESSERA_STALE_EPOCH:
-    return "Época obsoleta";
-  case TESSERA_INPUT_LATE:
-    return "Entrada tardía";
-  case TESSERA_INPUT_OUT_OF_ORDER:
-    return "Entrada fuera de orden";
-  case TESSERA_INPUT_DUPLICATE:
-    return "Entrada duplicada";
-  case TESSERA_INPUT_INCOMPLETE:
-    return "Entrada incompleta";
-  case TESSERA_INPUT_CONTRADICTORY:
-    return "Entrada contradictoria";
-  case TESSERA_INVALID_TRACE:
-    return "Traza inválida";
-  case TESSERA_BUDGET_EXCEEDED:
-    return "Presupuesto agotado";
-  case TESSERA_CONTROL_PENDING:
-    return "Transacción pendiente";
-  case TESSERA_CHECKPOINT_INCOMPATIBLE:
-    return "Checkpoint incompatible";
-  case TESSERA_CHECKPOINT_INVALID:
-    return "Checkpoint inválido";
-  case TESSERA_IO_NO_SPACE:
-    return "E/S sin espacio";
-  case TESSERA_IO_ACCESS_DENIED:
-    return "E/S acceso denegado";
-  case TESSERA_IO_PUBLISH_FAILED:
-    return "E/S publicación fallida";
-  case TESSERA_IO_OTHER:
-    return "Error de E/S";
-  case TESSERA_OUT_OF_MEMORY:
-    return "Memoria insuficiente";
-  case TESSERA_BACKEND_FAILURE:
-    return "Fallo del backend";
-  case TESSERA_NOT_SUBSCRIBED:
-    return "Suscripción inactiva";
-  case TESSERA_BUSY:
-    return "Núcleo ocupado ejecutando un frame";
-  default:
-    return "Código de estado desconocido";
-  }
 }
 } // namespace
 extern "C" {
@@ -612,13 +545,7 @@ tessera_status_format_v1(const tessera_context_v1 *in, tessera_buffer_v1 out,
     c.output(out);
     c.object(required);
     c.start();
-    std::string message = status_text(in->code) +
-                          " (code=" + std::to_string(in->code) +
-                          ", phase=" + std::to_string(in->phase) +
-                          ", os=" + std::to_string(in->os_code) + ")";
-    if (in->flags & TESSERA_CONTEXT_CONTROL_CANCELLED)
-      message += "; transacción " + std::to_string(in->transaction) +
-                 " cancelada, causa=" + std::to_string(in->cancel_reason);
+    const std::string message = format_status(*in);
     return copy_bytes({reinterpret_cast<const std::uint8_t *>(message.data()),
                        message.size()},
                       out, required);
