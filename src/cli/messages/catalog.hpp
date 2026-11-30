@@ -19,7 +19,7 @@ struct Texts {
   consteval Texts(T... text) : value{std::string_view{text}...} {
     for (const auto t : value) {
       if (t.empty())
-        throw "empty catalog text";
+        throw "empty_catalog_text";
     }
   }
 
