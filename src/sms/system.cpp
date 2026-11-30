@@ -47,6 +47,7 @@ void System::reset() {
   mem_ctrl_ = 0;
   io_ctrl_ = 0xFF;
   gg_stereo_ = 0xFF;
+  ym2413_reg_ = 0;
   prev_pause_ = false;
   frame_ = 0;
   master_ = 0;
@@ -225,7 +226,7 @@ void System::out(std::uint16_t port, std::uint8_t value) {
       const auto cyc =
           static_cast<std::uint32_t>(master_ - frame_start_master_);
       if (audio_writes_.size() < 8192)
-        audio_writes_.push_back({cyc, 0x7FU, value, 2});
+        audio_writes_.push_back({cyc, 0x0000U, value, 1});
       audio_events_->push(
           {master_,
            static_cast<std::uint32_t>(frame_),
@@ -244,6 +245,7 @@ void System::out(std::uint16_t port, std::uint8_t value) {
   } else if (p == 0xBFU) {
     vdp_.write_control(value);
   } else if (p == 0xF0U && model_ == ConsoleModel::sms) {
+    ym2413_reg_ = value;
     ym2413_.write_addr(value);
   } else if (p == 0xF1U && model_ == ConsoleModel::sms) {
     ym2413_.write_data(value);
@@ -251,7 +253,7 @@ void System::out(std::uint16_t port, std::uint8_t value) {
       const auto cyc =
           static_cast<std::uint32_t>(master_ - frame_start_master_);
       if (audio_writes_.size() < 8192)
-        audio_writes_.push_back({cyc, 0xF1U, value, 0});
+        audio_writes_.push_back({cyc, ym2413_reg_, value, 0});
       audio_events_->push(
           {master_,
            static_cast<std::uint32_t>(frame_),
@@ -287,9 +289,10 @@ void System::run_frame() {
       vdp_.end_active_display();
 
     z80_.set_int(vdp_.irq_pending());
-    for (int t = 0; t < z80_cycles_per_line; ++t)
+    for (int t = 0; t < z80_cycles_per_line; ++t) {
       z80_.tick();
-    master_ += static_cast<std::uint64_t>(z80_cycles_per_line) * 15ULL;
+      master_ += 15ULL;
+    }
   }
 
   psg_.run_to(master_);
@@ -390,6 +393,7 @@ std::vector<std::uint8_t> System::save_state() const {
   w.u8(mem_ctrl_);
   w.u8(io_ctrl_);
   w.u8(gg_stereo_);
+  w.u8(ym2413_reg_);
   w.boolean(prev_pause_);
   vdp_.save(w);
   z80_.save(w);
@@ -425,6 +429,7 @@ bool System::load_state(std::span<const std::uint8_t> state) {
   mem_ctrl_ = r.u8();
   io_ctrl_ = r.u8();
   gg_stereo_ = r.u8();
+  ym2413_reg_ = r.u8();
   prev_pause_ = r.boolean();
   vdp_.load(r);
   z80_.load(r);

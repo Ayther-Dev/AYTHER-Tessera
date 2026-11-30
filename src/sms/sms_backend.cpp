@@ -65,6 +65,10 @@ public:
 
     system_ = std::make_unique<System>(std::move(rom), model_);
     system_->reset();
+    if (!memory.empty()) {
+      const std::size_t srm_len = std::min<std::size_t>(memory.size(), 32768U);
+      (void)system_->load_srm(memory.first(srm_len));
+    }
     width_ = system_->vdp().width();
     height_ = system_->vdp().height();
   }
@@ -141,7 +145,7 @@ public:
     const auto fields = wire::record(encoded, TESSERA_CHECKPOINT_INVALID,
                                      TESSERA_PHASE_RESTORE);
     const auto state =
-        wire::get(fields, 1, 1, TESSERA_ENCODING_BYTES,
+        wire::get(fields, 0, 1, TESSERA_ENCODING_BYTES,
                   std::numeric_limits<std::size_t>::max(),
                   TESSERA_CHECKPOINT_INVALID, TESSERA_PHASE_RESTORE);
     require(system_->load_state(state) && system_->frame() == frame,
@@ -176,6 +180,16 @@ public:
   [[nodiscard]] Subscriptions subscriptions() const override {
     const auto s = subscriptions_.snapshot();
     return {s.supported, s.active, s.requested, s.activation_frame};
+  }
+  [[nodiscard]] std::uint32_t
+  region_byte_size(std::uint32_t id) const noexcept override {
+    if (id == TESSERA_OBS_REGION_ATTRIBUTION)
+      return width_ * height_;
+    if (id == TESSERA_OBS_REGION_LINE_REGS ||
+        id == TESSERA_OBS_REGION_LINE_CRAM ||
+        id == TESSERA_OBS_REGION_LINE_CELLS)
+      return 24U;
+    return UINT32_MAX;
   }
   [[nodiscard]] std::int32_t read_region(std::uint32_t id, std::uint32_t offset,
                                          std::span<std::uint8_t> out) override {
@@ -213,9 +227,95 @@ public:
     } else if (id == TESSERA_OBS_REGION_VDP_REGS) {
       src = system_->vdp().regs();
       abi_size = 32;
-    } else if (id == TESSERA_OBS_REGION_WORK_RAM) {
+    } else if (id == TESSERA_OBS_REGION_WORK_RAM ||
+               id == TESSERA_OBS_REGION_Z80_RAM) {
       src = system_->ram();
-      abi_size = 65536;
+      abi_size = id == TESSERA_OBS_REGION_Z80_RAM ? 8192U : 65536U;
+    } else if (id == TESSERA_OBS_REGION_PARSED_SPRITES) {
+      const auto sprites = system_->vdp().parsed_sprites();
+      audio_buf.resize(128U * 10U);
+      for (std::size_t i = 0; i < sprites.size(); ++i) {
+        const auto &s = sprites[i];
+        const std::size_t at = i * 10U;
+        audio_buf[at + 0] = static_cast<std::uint8_t>(s.yr);
+        audio_buf[at + 1] = static_cast<std::uint8_t>(s.yr >> 8);
+        audio_buf[at + 2] = static_cast<std::uint8_t>(s.xr);
+        audio_buf[at + 3] = static_cast<std::uint8_t>(s.xr >> 8);
+        audio_buf[at + 4] = static_cast<std::uint8_t>(s.attr);
+        audio_buf[at + 5] = static_cast<std::uint8_t>(s.attr >> 8);
+        audio_buf[at + 6] = s.w;
+        audio_buf[at + 7] = s.h;
+        audio_buf[at + 8] = s.sat_idx;
+        audio_buf[at + 9] = s.chain_pos;
+      }
+      src = audio_buf;
+      abi_size = 1280U;
+    } else if (id == TESSERA_OBS_REGION_PARSED_SPRITE_COUNT) {
+      audio_buf.assign(1, system_->vdp().parsed_sprite_count());
+      src = audio_buf;
+      abi_size = 1U;
+    } else if (id == TESSERA_OBS_REGION_SPRITE_OUTCOME) {
+      src = system_->vdp().sprite_outcome();
+      abi_size = 80U;
+    } else if (id == TESSERA_OBS_REGION_ATTRIBUTION) {
+      const auto full = system_->vdp().attribution();
+      if (model_ == ConsoleModel::game_gear) {
+        audio_buf.resize(std::size_t{width_} * height_);
+        for (std::uint32_t y = 0; y < height_; ++y) {
+          std::copy_n(full.data() + std::size_t{y + 24U} * VdpM4::kSmsWidth +
+                          48U,
+                      width_, audio_buf.data() + std::size_t{y} * width_);
+        }
+        src = audio_buf;
+      } else {
+        src = full;
+      }
+      abi_size = std::size_t{width_} * height_;
+    } else if (id == TESSERA_OBS_REGION_PALETTE) {
+      std::array<std::uint16_t, 256> pal{};
+      system_->vdp().palette_rgb565(pal);
+      audio_buf.resize(512U);
+      for (std::size_t i = 0; i < pal.size(); ++i) {
+        audio_buf[i * 2U] = static_cast<std::uint8_t>(pal[i]);
+        audio_buf[i * 2U + 1U] = static_cast<std::uint8_t>(pal[i] >> 8);
+      }
+      src = audio_buf;
+      abi_size = 512U;
+    } else if (id == TESSERA_OBS_REGION_LINE_REGS ||
+               id == TESSERA_OBS_REGION_LINE_CRAM ||
+               id == TESSERA_OBS_REGION_LINE_CELLS) {
+      const std::uint32_t rec_sz =
+          id == TESSERA_OBS_REGION_LINE_REGS
+              ? static_cast<std::uint32_t>(sizeof(tessera_obs_line_regs_v1))
+          : id == TESSERA_OBS_REGION_LINE_CRAM
+              ? 128U
+              : static_cast<std::uint32_t>(sizeof(tessera_obs_line_cells_v1));
+      const tessera_obs_line_header_v1 hdr{24U, rec_sz, 0U, 0U, frame_};
+      audio_buf.resize(sizeof(hdr));
+      std::memcpy(audio_buf.data(), &hdr, sizeof(hdr));
+      src = audio_buf;
+      abi_size = 24U;
+    } else if (id == TESSERA_OBS_REGION_FRAME_HASH) {
+      auto fnv64 = [](std::span<const std::uint8_t> data) -> std::uint64_t {
+        std::uint64_t h = 14695981039346656037ULL;
+        for (std::uint8_t b : data) {
+          h ^= b;
+          h *= 1099511628211ULL;
+        }
+        return h;
+      };
+      const tessera_obs_frame_hash_v1 fh{1U,
+                                         56U,
+                                         frame_,
+                                         fnv64(pixels_),
+                                         fnv64(pcm_),
+                                         fnv64(system_->vdp().vram()),
+                                         fnv64(system_->vdp().cram()),
+                                         14695981039346656037ULL};
+      audio_buf.resize(sizeof(fh));
+      std::memcpy(audio_buf.data(), &fh, sizeof(fh));
+      src = audio_buf;
+      abi_size = sizeof(fh);
     } else if (id == TESSERA_OBS_REGION_AUDIO_WRITES) {
       const auto writes = system_->audio_writes();
       audio_buf.resize(writes.size() * 8U);
@@ -255,15 +355,18 @@ public:
       w32(0, 44);
       w32(4, 1);
       sys_buf[8] = model_ == ConsoleModel::game_gear ? 0x40
-                   : model_ == ConsoleModel::sg1000  ? 0x10
-                                                     : 0x20;
+                   : model_ == ConsoleModel::sg1000  ? 0x01
+                                                     : 0x21;
       sys_buf[9] = 0;
-      sys_buf[10] = model_ == ConsoleModel::sg1000 ? 0 : 4;
+      sys_buf[10] = 4;
       w16(14, 262);
+      w16(16, model_ == ConsoleModel::game_gear ? 48U : 0U);
+      w16(18, model_ == ConsoleModel::game_gear ? 24U : 0U);
       w16(20, static_cast<std::uint16_t>(width_));
       w16(22, static_cast<std::uint16_t>(height_));
       w32(24, 3579545U);
       w32(28, 53693175U);
+      sys_buf[32] = model_ == ConsoleModel::sms ? 1U : 0U;
       sys_buf[33] = 1;
       w32(36, system_->rom_crc32());
       src = sys_buf;

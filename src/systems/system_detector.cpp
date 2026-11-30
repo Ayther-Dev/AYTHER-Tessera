@@ -125,6 +125,14 @@ Detection SystemDetector::detect(wire::View bytes,
     d.status = TESSERA_OK;
     d.info.outcome = TESSERA_DETECTION_RECOGNIZED;
     d.info.system = d.candidates[0].system;
+  } else if (override_system == TESSERA_SYSTEM_SG1000 && !malformed) {
+    d.candidates.push_back({TESSERA_SYSTEM_SG1000, 1U, UINT64_C(16)});
+    d.info.candidate_count = 1;
+    d.info.evidence_bytes = bytes.size();
+    d.info.evidence = 16;
+    d.info.outcome = TESSERA_DETECTION_RECOGNIZED;
+    d.info.system = TESSERA_SYSTEM_SG1000;
+    d.status = TESSERA_OK;
   } else {
     d.status = malformed ? TESSERA_INVALID_CONTENT : TESSERA_UNKNOWN_CONTENT;
     d.info.outcome =

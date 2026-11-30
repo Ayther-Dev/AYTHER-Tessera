@@ -106,6 +106,7 @@ private:
   std::uint8_t mem_ctrl_ = 0;
   std::uint8_t io_ctrl_ = 0xFF;
   std::uint8_t gg_stereo_ = 0xFF;
+  std::uint8_t ym2413_reg_ = 0;
   std::array<std::uint16_t, 2> pads_{0, 0};
   bool prev_pause_ = false;
 

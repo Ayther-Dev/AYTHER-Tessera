@@ -34,6 +34,10 @@ void VdpM4::reset() noexcept {
   regs_[5] = 0xFF;
   regs_[10] = 0xFF;
   fb_.fill(0xFF000000U);
+  attribution_.fill(0);
+  parsed_sprites_.fill({});
+  parsed_sprite_count_ = 0;
+  sprite_outcome_.fill(0);
   addr_ = 0;
   code_ = 0;
   latch_ = 0;
@@ -109,12 +113,81 @@ void VdpM4::write_control(std::uint8_t value) noexcept {
 void VdpM4::start_frame() noexcept {
   vscroll_latch_ = regs_[9];
   line_counter_ = regs_[10];
+  attribution_.fill(0);
+  sprite_outcome_.fill(0);
 }
 
 void VdpM4::end_active_display() noexcept {
   status_ |= 0x80U;
   if ((regs_[1] & 0x20U) != 0)
     vint_pending_ = true;
+  capture_sprites();
+}
+
+void VdpM4::capture_sprites() noexcept {
+  parsed_sprites_.fill({});
+  parsed_sprite_count_ = 0;
+  const bool mode4 =
+      (model_ != ConsoleModel::sg1000) && ((regs_[0] & 0x04U) != 0);
+  if (mode4) {
+    const std::uint16_t sat_base =
+        static_cast<std::uint16_t>((regs_[5] & 0x7EU) << 7);
+    const std::uint8_t h = (regs_[1] & 0x02U) != 0 ? 2U : 1U;
+    for (int i = 0; i < 64; ++i) {
+      const std::uint8_t sy = vram_[(sat_base + i) & 0x3FFFU];
+      if (sy == 0xD0U)
+        break;
+      const std::uint8_t sx = vram_[(sat_base + 128 + i * 2) & 0x3FFFU];
+      std::uint8_t tile = vram_[(sat_base + 128 + i * 2 + 1) & 0x3FFFU];
+      if (h == 2U)
+        tile &= 0xFEU;
+      parsed_sprites_[parsed_sprite_count_++] = {
+          sy, sx, tile, 1U, h, static_cast<std::uint8_t>(i), 0U};
+    }
+    return;
+  }
+
+  const std::uint16_t sat_base =
+      static_cast<std::uint16_t>((regs_[5] & 0x7FU) << 7);
+  const std::uint8_t dim = (regs_[1] & 0x02U) != 0 ? 2U : 1U;
+  for (int i = 0; i < 32; ++i) {
+    const std::uint16_t e = static_cast<std::uint16_t>(sat_base + i * 4);
+    const std::uint8_t sy = vram_[e & 0x3FFFU];
+    if (sy == 0xD0U)
+      break;
+    const std::uint8_t sx = vram_[(e + 1U) & 0x3FFFU];
+    std::uint8_t tile = vram_[(e + 2U) & 0x3FFFU];
+    if (dim == 2U)
+      tile &= 0xFCU;
+    parsed_sprites_[parsed_sprite_count_++] = {
+        sy, sx, tile, dim, dim, static_cast<std::uint8_t>(i), 0U};
+  }
+}
+
+void VdpM4::palette_rgb565(std::span<std::uint16_t, 256> out) const noexcept {
+  std::fill(out.begin(), out.end(), std::uint16_t{0});
+  auto to_565 = [](std::uint32_t argb) -> std::uint16_t {
+    const std::uint16_t r = static_cast<std::uint16_t>((argb >> 19) & 0x1FU);
+    const std::uint16_t g = static_cast<std::uint16_t>((argb >> 10) & 0x3FU);
+    const std::uint16_t b = static_cast<std::uint16_t>((argb >> 3) & 0x1FU);
+    return static_cast<std::uint16_t>((r << 11) | (g << 5) | b);
+  };
+  const bool mode4 =
+      (model_ != ConsoleModel::sg1000) && ((regs_[0] & 0x04U) != 0);
+  if (mode4) {
+    for (std::uint8_t i = 0; i < 32; ++i) {
+      const std::uint32_t c = model_ == ConsoleModel::game_gear
+                                  ? gg_palette_argb(i)
+                                  : sms_palette_argb(i);
+      out[i] = to_565(c);
+    }
+    return;
+  }
+  for (std::uint8_t i = 0; i < 16; ++i) {
+    const std::uint16_t c = to_565(kTmsPalette[i]);
+    out[i] = c;
+    out[i + 16U] = c;
+  }
 }
 
 std::uint32_t VdpM4::sms_palette_argb(std::uint8_t index) const noexcept {
@@ -164,7 +237,10 @@ void VdpM4::render_line(int line) noexcept {
               : kTmsPalette[regs_[7] & 0x0FU];
     auto *row =
         fb_.data() + std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
+    auto *att_row = attribution_.data() +
+                    std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
     std::fill(row, row + kSmsWidth, backdrop);
+    std::fill(att_row, att_row + kSmsWidth, 0U);
     return;
   }
 
@@ -183,6 +259,8 @@ void VdpM4::render_mode4_line(int line) noexcept {
   const std::uint32_t backdrop = color_at(16U + (regs_[7] & 0x0FU));
   auto *row =
       fb_.data() + std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
+  auto *att_row = attribution_.data() +
+                  std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
 
   const std::uint16_t name_base =
       static_cast<std::uint16_t>((regs_[2] & 0x0EU) << 10);
@@ -197,6 +275,7 @@ void VdpM4::render_mode4_line(int line) noexcept {
   for (int x = 0; x < 256; ++x) {
     if (mask_left && x < 8) {
       row[x] = backdrop;
+      att_row[x] = 0U;
       continue;
     }
     const int col = x >> 3;
@@ -228,6 +307,7 @@ void VdpM4::render_mode4_line(int line) noexcept {
     }
 
     row[x] = color_at(pal_off + cidx);
+    att_row[x] = cidx != 0 ? 1U : 0U;
     bg_opaque[x] = cidx != 0 ? 1U : 0U;
     bg_prio[x] = (prio && cidx != 0) ? 1U : 0U;
   }
@@ -253,6 +333,8 @@ void VdpM4::render_mode4_line(int line) noexcept {
       continue;
     if (++count > 8) {
       status_ |= 0x40U; // sprite overflow
+      if (sprite_outcome_[i] == 0U)
+        sprite_outcome_[i] = 2U;
       break;
     }
 
@@ -282,8 +364,11 @@ void VdpM4::render_mode4_line(int line) noexcept {
         continue;
       }
       spr_drawn[x] = true;
-      if (!bg_prio[x])
+      if (!bg_prio[x]) {
         row[x] = color_at(16U + cidx);
+        att_row[x] = 4U;
+        sprite_outcome_[i] = 3U;
+      }
     }
   }
 }
@@ -295,6 +380,8 @@ void VdpM4::render_tms_line(int line) noexcept {
   const std::uint32_t fg_default = kTmsPalette[(regs_[7] >> 4) & 0x0FU];
   auto *row =
       fb_.data() + std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
+  auto *att_row = attribution_.data() +
+                  std::size_t{static_cast<std::size_t>(line)} * kSmsWidth;
 
   const std::uint16_t name_base = static_cast<std::uint16_t>(regs_[2] & 0x0FU)
                                   << 10;
@@ -340,6 +427,7 @@ void VdpM4::render_tms_line(int line) noexcept {
 
     const std::uint8_t ci = bit ? fg : bg;
     row[x] = ci == 0 ? backdrop : (ci < 16 ? kTmsPalette[ci] : fg_default);
+    att_row[x] = ci == 0 ? 0U : 1U;
   }
 
   // TMS9918A sprites (max 4 per line)
@@ -365,6 +453,8 @@ void VdpM4::render_tms_line(int line) noexcept {
     if (++count > 4) {
       status_ =
           static_cast<std::uint8_t>((status_ & ~0x1FU) | 0x40U | (i & 0x1FU));
+      if (sprite_outcome_[i] == 0U)
+        sprite_outcome_[i] = 2U;
       break;
     }
 
@@ -395,6 +485,8 @@ void VdpM4::render_tms_line(int line) noexcept {
       }
       spr_drawn[x] = true;
       row[x] = kTmsPalette[color];
+      att_row[x] = 4U;
+      sprite_outcome_[i] = 3U;
     }
   }
 }

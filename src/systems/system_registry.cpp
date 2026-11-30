@@ -75,7 +75,9 @@ std::string SystemRegistry::resolve(std::string_view requested,
                                     std::uint32_t system_override) {
   require(system_override <= TESSERA_SYSTEM_PICO);
   if (const auto *entry = find(requested)) {
-    require(system_override == entry->system, TESSERA_INVALID_CONTENT);
+    require(system_override == TESSERA_SYSTEM_NONE ||
+                system_override == entry->system,
+            TESSERA_INVALID_CONTENT);
     if (entry->kind == TESSERA_BACKEND_PRODUCT) {
       if (entry->system == TESSERA_SYSTEM_SG1000) {
         require(!content.empty(), TESSERA_INVALID_CONTENT);
