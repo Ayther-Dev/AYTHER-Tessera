@@ -53,13 +53,15 @@ run_checked(PACKAGE_CONSUMER_BUILD_FAILED "${CMAKE_COMMAND}" --build
 run_checked(PACKAGE_CONSUMER_RUN_FAILED "${CTEST_COMMAND}" --test-dir
     "${work}/consumer-build" -C "${CONFIG}" --output-on-failure)
 
-foreach(negative IN ITEMS version runtime architecture toolset)
+foreach(negative IN ITEMS version runtime architecture toolset target)
     if(negative STREQUAL version)
         set(invalid -DTESSERA_TEST_FIND_VERSION=0.3)
     elseif(negative STREQUAL runtime)
         set(invalid -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded)
     elseif(negative STREQUAL architecture)
         set(invalid -DTESSERA_TEST_BAD_ARCH=ON)
+    elseif(negative STREQUAL target)
+        set(invalid -DTESSERA_TEST_MISSING_TARGET=ON)
     else()
         set(invalid -DTESSERA_TEST_BAD_TOOLSET=ON)
     endif()
@@ -75,6 +77,9 @@ foreach(negative IN ITEMS version runtime architecture toolset)
     if((negative STREQUAL architecture OR negative STREQUAL toolset) AND
             NOT "${output}${error}" MATCHES "TESSERA_TOOLCHAIN_INCOMPATIBLE")
         message(FATAL_ERROR "PACKAGE_TOOLCHAIN_REJECTION_UNIDENTIFIED: ${output}${error}")
+    endif()
+    if(negative STREQUAL target AND NOT "${output}${error}" MATCHES "TESSERA_RUNTIME_TARGET_MISSING:")
+        message(FATAL_ERROR "PACKAGE_MISSING_TARGET_REJECTION_UNIDENTIFIED: ${output}${error}")
     endif()
 endforeach()
 
