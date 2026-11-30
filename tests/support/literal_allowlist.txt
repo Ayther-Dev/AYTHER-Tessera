@@ -1,0 +1,9 @@
+# Allowlisted string literals for T10-LIT-1 (path<TAB>literal<TAB>reason)
+src/cli/main.cpp	backend list	Command name and value of report command field
+src/cli/main.cpp	config build	Command name and value of report command field
+src/cli/main.cpp	Per-process wall-clock microseconds: API replay step; canonical 	Fixed technical report text (cost_scope)
+src/cli/main.cpp	exports/encoding/SHA-256; observation reads. Setup, preflight, frame 	Fixed technical report text (cost_scope)
+src/cli/main.cpp	metadata collection and final JSON/file output excluded; not T032 	Fixed technical report text (cost_scope)
+src/cli/main.cpp	acceptance.	Fixed technical report text (cost_scope)
+src/cli/public_client.hpp	.	Prefix of temporary output file name
+src/cli/public_client.hpp	Status text unavailable.	Technical diagnostic fallback in technical_status_text

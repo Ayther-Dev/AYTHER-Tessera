@@ -53,13 +53,15 @@ run_checked(PACKAGE_CONSUMER_BUILD_FAILED "${CMAKE_COMMAND}" --build
 run_checked(PACKAGE_CONSUMER_RUN_FAILED "${CTEST_COMMAND}" --test-dir
     "${work}/consumer-build" -C "${CONFIG}" --output-on-failure)
 
-foreach(negative IN ITEMS version runtime architecture toolset)
+foreach(negative IN ITEMS version runtime architecture toolset target)
     if(negative STREQUAL version)
         set(invalid -DTESSERA_TEST_FIND_VERSION=0.3)
     elseif(negative STREQUAL runtime)
         set(invalid -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded)
     elseif(negative STREQUAL architecture)
         set(invalid -DTESSERA_TEST_BAD_ARCH=ON)
+    elseif(negative STREQUAL target)
+        set(invalid -DTESSERA_TEST_MISSING_TARGET=ON)
     else()
         set(invalid -DTESSERA_TEST_BAD_TOOLSET=ON)
     endif()
@@ -75,6 +77,9 @@ foreach(negative IN ITEMS version runtime architecture toolset)
     if((negative STREQUAL architecture OR negative STREQUAL toolset) AND
             NOT "${output}${error}" MATCHES "TESSERA_TOOLCHAIN_INCOMPATIBLE")
         message(FATAL_ERROR "PACKAGE_TOOLCHAIN_REJECTION_UNIDENTIFIED: ${output}${error}")
+    endif()
+    if(negative STREQUAL target AND NOT "${output}${error}" MATCHES "TESSERA_RUNTIME_TARGET_MISSING:")
+        message(FATAL_ERROR "PACKAGE_MISSING_TARGET_REJECTION_UNIDENTIFIED: ${output}${error}")
     endif()
 endforeach()
 
@@ -134,5 +139,5 @@ if(NOT source_offer MATCHES "${source_revision}" OR
         NOT source_offer MATCHES "TESSERA_BUILD_CLOWN_REFERENCE")
     message(FATAL_ERROR "PACKAGE_SOURCE_OFFER_INCOMPLETE: fuente, licencia o aviso de referencia no identificados.")
 endif()
-run_checked(PACKAGE_CLI_FAILED "${relocated}/bin/tessera.exe" backend list)
+run_checked(PACKAGE_CLI_FAILED "${CMAKE_COMMAND}" -E env --unset=TESSERA_LANG "${relocated}/bin/tessera.exe" backend list)
 message(STATUS "Paquete reubicado consumido sin dependencias privadas; negativos de versión, CRT, arquitectura y toolset rechazados.")

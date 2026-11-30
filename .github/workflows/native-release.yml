@@ -80,6 +80,7 @@ jobs:
             if ($metadata.scope.core -cne 'megadrive') {
               throw 'A v0.2.0 candidate must carry the megadrive backend.'
             }
+            Remove-Item Env:TESSERA_LANG -ErrorAction SilentlyContinue
             & "$env:RUNNER_TEMP/tessera-install/bin/tessera.exe" backend list |
               Out-File release-backends.json -Encoding utf8NoBOM
             if ($LASTEXITCODE -ne 0 -or
@@ -120,23 +121,29 @@ jobs:
         run: |
           if ('${{ github.ref_name }}'.StartsWith('v0.2.0-')) {
             $backend = @'
-          Incluye el backend de producto de Mega Drive `megadrive`, el núcleo
-          propio de la spec 008 (68000 Moira MIT, Z80 floooh/chips Zlib, YM2612
-          ymfm BSD-3-Clause, con sus licencias), elegido por defecto para
-          contenido Mega Drive.
+          Includes the `megadrive` Mega Drive product backend, the own core
+          from spec 008 (68000 Moira MIT, Z80 floooh/chips Zlib, YM2612 ymfm
+          BSD-3-Clause, with their licenses), selected by default for Mega Drive
+          content.
           '@
           } else {
-            $backend = 'No incluye un backend de producto de Mega Drive.'
+            $backend = 'Does not include a Mega Drive product backend.'
           }
           @"
-          Candidato nativo de Tessera para Windows x64 bajo MPL-2.0. El paquete
-          incluye la API C, CLI, referencia al código fuente correspondiente,
-          inventario y licencias. No incluye ClownMDEmu ni ningún componente AGPL,
-          GPL o LGPL. $backend El tag y el
-          commit registrado en el paquete identifican las fuentes exactas.
-          No incluye ROM, pack de contenido, registro de confianza ni generador
-          compilado. El borrador permanece sin publicar hasta cerrar la revisión
-          de distribución y el lock nativo de Runtime.
+          Native Tessera release candidate for Windows x64 under MPL-2.0. The
+          package includes the C API, CLI, corresponding source reference,
+          inventory, and licenses. It does not include ClownMDEmu or any AGPL,
+          GPL, or LGPL component. $backend The tag and the commit recorded in the
+          package identify the exact sources. It does not include any ROM,
+          content pack, trust registry, or compiled generator. The draft remains
+          unpublished until the distribution review and native Runtime lock are
+          closed.
+
+          ### Changes for scripts
+
+          - CLI JSON reports now use `schema_version` 2.
+          - `text` is localized and changes with the selected language; scripts must not parse `text`.
+          - Use `code`, `phase`, `context`, and `message_id` instead.
           "@ | Set-Content release-notes.md -Encoding utf8NoBOM
           gh release create '${{ github.ref_name }}' `
             "release-out/$env:ASSET_NAME" release-out/CHECKSUMS.sha256 `

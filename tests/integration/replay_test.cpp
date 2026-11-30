@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #define NOMINMAX
 #include "support/canonical_hash.hpp"
+#include "support/win32_env.hpp"
 #include <chrono>
 #include <doctest/doctest.h>
 #include <filesystem>
@@ -60,10 +61,12 @@ ProcessReport run(const std::string &name, bool complete, bool action,
   startup.hStdOutput = out;
   startup.hStdError = err;
   startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+  auto env_block = tessera::test_support::build_child_environment();
   PROCESS_INFORMATION process{};
   const auto created =
       CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, TRUE,
-                     CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+                     CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+                     env_block.data(), nullptr, &startup, &process);
   CloseHandle(out);
   CloseHandle(err);
   REQUIRE(created != FALSE);

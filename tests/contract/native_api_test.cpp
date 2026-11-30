@@ -438,12 +438,6 @@ template <std::size_t N> struct Guarded {
                        [](auto v) { return v == 0xA5; });
   }
 };
-std::string ascii_lower(std::string value) {
-  for (auto &c : value)
-    if (c >= 'A' && c <= 'Z')
-      c = static_cast<char>(c + 'a' - 'A');
-  return value;
-}
 bool valid_utf8(std::string_view text) {
   std::uint32_t scalar{}, minimum{};
   unsigned remaining{};
@@ -918,48 +912,55 @@ TEST_CASE("Malformed byte views and missing create outputs are rejected before "
         TESSERA_INVALID_ARGUMENT);
 }
 
-TEST_CASE("Every stable result has a Spanish UTF-8 message with exact "
-          "caller-owned byte length") {
+TEST_CASE("T10-API-1: every declared status code has an English diagnostic "
+          "message with exact caller-owned byte length") {
   struct MessageCase {
     tessera_status code;
-    const char *keyword;
+    const char *label;
   };
-  const std::array<MessageCase, 29> cases{
-      {{TESSERA_OK, "complet"},
-       {TESSERA_END_OF_TRACE, "traza"},
-       {TESSERA_INVALID_ARGUMENT, "argument"},
-       {TESSERA_ABI_INCOMPATIBLE, "abi"},
-       {TESSERA_BUFFER_TOO_SMALL, "buffer"},
-       {TESSERA_INVALID_HANDLE, "inv"},
-       {TESSERA_WRONG_STATE, "estado"},
-       {TESSERA_UNSUPPORTED_CAPABILITY, "capacidad"},
-       {TESSERA_UNKNOWN_CONTENT, "contenido"},
-       {TESSERA_AMBIGUOUS_CONTENT, "ambigu"},
-       {TESSERA_INVALID_CONTENT, "contenido"},
-       {TESSERA_IMPLEMENTATION_UNAVAILABLE, "implement"},
-       {TESSERA_STALE_EPOCH, "poca"},
-       {TESSERA_INPUT_LATE, "entrada"},
-       {TESSERA_INPUT_OUT_OF_ORDER, "entrada"},
-       {TESSERA_INPUT_DUPLICATE, "entrada"},
-       {TESSERA_INPUT_INCOMPLETE, "entrada"},
-       {TESSERA_INPUT_CONTRADICTORY, "entrada"},
-       {TESSERA_INVALID_TRACE, "traza"},
-       {TESSERA_BUDGET_EXCEEDED, "presupuesto"},
-       {TESSERA_CONTROL_PENDING, "pendiente"},
-       {TESSERA_CHECKPOINT_INCOMPATIBLE, "checkpoint"},
-       {TESSERA_CHECKPOINT_INVALID, "checkpoint"},
-       {TESSERA_IO_NO_SPACE, "espacio"},
-       {TESSERA_IO_ACCESS_DENIED, "acceso"},
-       {TESSERA_IO_PUBLISH_FAILED, "public"},
-       {TESSERA_IO_OTHER, "e/s"},
-       {TESSERA_OUT_OF_MEMORY, "memoria"},
-       {TESSERA_BACKEND_FAILURE, "backend"}}};
+  const std::array<MessageCase, 33> cases{{
+      {TESSERA_OK, "Operation completed"},
+      {TESSERA_END_OF_TRACE, "End of trace"},
+      {TESSERA_INVALID_ARGUMENT, "Invalid argument"},
+      {TESSERA_ABI_INCOMPATIBLE, "Incompatible ABI"},
+      {TESSERA_BUFFER_TOO_SMALL, "Buffer too small"},
+      {TESSERA_INVALID_HANDLE, "Invalid handle"},
+      {TESSERA_WRONG_STATE, "Wrong state"},
+      {TESSERA_UNSUPPORTED_CAPABILITY, "Capability not available"},
+      {TESSERA_UNKNOWN_CONTENT, "Unknown content"},
+      {TESSERA_AMBIGUOUS_CONTENT, "Ambiguous content"},
+      {TESSERA_INVALID_CONTENT, "Invalid content"},
+      {TESSERA_IMPLEMENTATION_UNAVAILABLE, "Implementation not available"},
+      {TESSERA_STALE_EPOCH, "Stale epoch"},
+      {TESSERA_INPUT_LATE, "Late input"},
+      {TESSERA_INPUT_OUT_OF_ORDER, "Out-of-order input"},
+      {TESSERA_INPUT_DUPLICATE, "Duplicate input"},
+      {TESSERA_INPUT_INCOMPLETE, "Incomplete input"},
+      {TESSERA_INPUT_CONTRADICTORY, "Contradictory input"},
+      {TESSERA_INVALID_TRACE, "Invalid trace"},
+      {TESSERA_BUDGET_EXCEEDED, "Budget exceeded"},
+      {TESSERA_CONTROL_PENDING, "Transaction pending"},
+      {TESSERA_CHECKPOINT_INCOMPATIBLE, "Incompatible checkpoint"},
+      {TESSERA_CHECKPOINT_INVALID, "Invalid checkpoint"},
+      {TESSERA_IO_NO_SPACE, "I/O: no space left"},
+      {TESSERA_IO_ACCESS_DENIED, "I/O: access denied"},
+      {TESSERA_IO_PUBLISH_FAILED, "I/O: publish failed"},
+      {TESSERA_IO_OTHER, "I/O error"},
+      {TESSERA_OUT_OF_MEMORY, "Out of memory"},
+      {TESSERA_BACKEND_FAILURE, "Backend failure"},
+      {TESSERA_NOT_SUBSCRIBED, "Subscription inactive"},
+      {TESSERA_BUSY, "Core busy running a frame"},
+      {TESSERA_BIOS_MISSING, "BIOS missing"},
+      {TESSERA_BIOS_INVALID, "Invalid BIOS"},
+  }};
   for (const auto &entry : cases) {
     CAPTURE(entry.code);
     auto context = initialized<tessera_context_v1>();
     context.code = entry.code;
-    CHECK(ascii_lower(format_context(context)).find(entry.keyword) !=
-          std::string::npos);
+    const auto expected = std::string(entry.label) +
+                          " (code=" + std::to_string(entry.code) +
+                          ", phase=0, os=0)";
+    CHECK(format_context(context) == expected);
   }
 }
 
@@ -1000,8 +1001,8 @@ TEST_CASE("Status formatting publishes no partial bytes and preserves input "
   CHECK(object_bytes(context) == before);
 }
 
-TEST_CASE("Cancellation and I/O formatting retain their structured identities "
-          "and Spanish context") {
+TEST_CASE("T10-API-2: cancellation, I/O and unknown status formatting in "
+          "English") {
   for (const auto reason : std::array<std::uint32_t, 3>{TESSERA_CANCEL_RESET,
                                                         TESSERA_CANCEL_RESTORE,
                                                         TESSERA_CANCEL_CLOSE}) {
@@ -1014,9 +1015,9 @@ TEST_CASE("Cancellation and I/O formatting retain their structured identities "
     context.phase = reason == TESSERA_CANCEL_RESET     ? TESSERA_PHASE_RESET
                     : reason == TESSERA_CANCEL_RESTORE ? TESSERA_PHASE_RESTORE
                                                        : TESSERA_PHASE_CLOSE;
-    const auto text = ascii_lower(format_context(context));
-    CHECK(text.find("147") != std::string::npos);
-    CHECK(text.find("cancel") != std::string::npos);
+    const auto text = format_context(context);
+    CHECK(text.find("; transaction 147 cancelled, cause=" +
+                    std::to_string(reason)) != std::string::npos);
   }
   for (const auto phase : std::array<std::uint32_t, 3>{
            TESSERA_PHASE_READ, TESSERA_PHASE_WRITE, TESSERA_PHASE_PUBLISH}) {
@@ -1025,8 +1026,23 @@ TEST_CASE("Cancellation and I/O formatting retain their structured identities "
     context.phase = phase;
     context.os_domain = TESSERA_OS_WIN32;
     context.os_code = 5;
-    const auto text = ascii_lower(format_context(context));
-    CHECK(text.find("acceso") != std::string::npos);
-    CHECK(text.find('5') != std::string::npos);
+    const auto text = format_context(context);
+    CHECK(text.starts_with("I/O: access denied"));
+    CHECK(text.find("os=5") != std::string::npos);
   }
+  auto unknown = initialized<tessera_context_v1>();
+  unknown.code = 12345;
+  CHECK(format_context(unknown).starts_with("Unknown status code"));
+}
+
+TEST_CASE("T10-API-3: maximum status format output fits within 1 KiB") {
+  auto context = initialized<tessera_context_v1>();
+  context.code = (std::numeric_limits<std::int32_t>::min)();
+  context.phase = (std::numeric_limits<std::uint32_t>::max)();
+  context.os_code = (std::numeric_limits<std::int32_t>::min)();
+  context.flags = TESSERA_CONTEXT_CONTROL_CANCELLED;
+  context.transaction = (std::numeric_limits<std::uint64_t>::max)();
+  context.cancel_reason = (std::numeric_limits<std::uint32_t>::max)();
+  const auto text = format_context(context);
+  CHECK(text.size() < 1024);
 }

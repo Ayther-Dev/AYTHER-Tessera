@@ -18,7 +18,7 @@ if(TESSERA_BUILD_CLOWN_REFERENCE)
     add_subdirectory("${TESSERA_CLOWN_PRODUCT_SOURCE}" "${PROJECT_BINARY_DIR}/clown-product" EXCLUDE_FROM_ALL)
 endif()
 
-set(core_sources api/native_api.cpp backends/synthetic/synthetic_backend.cpp session/session.cpp
+set(core_sources api/native_api.cpp api/status_labels.cpp backends/synthetic/synthetic_backend.cpp session/session.cpp
     session/presentation_transaction.cpp session/session_restore.cpp
     persistence/state_format.cpp persistence/state_store.cpp
     observation/snapshot_store.cpp observation/event_stream.cpp
@@ -93,6 +93,19 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/build_identity.hpp"
     CONTENT "#pragma once\n#define TESSERA_CORE_BUILD_ID \"@build_id@\"\n#define TESSERA_PACKAGE_VERSION \"@PROJECT_VERSION@\"\n" @ONLY)
 
+set(cli_messages_sources cli/messages/catalog.cpp cli/messages/compose.cpp cli/messages/language.cpp)
+if(WIN32)
+    list(APPEND cli_messages_sources cli/messages/language_win32.cpp)
+endif()
+add_library(tessera_cli_messages STATIC ${cli_messages_sources})
+target_include_directories(tessera_cli_messages PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cli>")
+target_link_libraries(tessera_cli_messages PUBLIC "$<BUILD_INTERFACE:Tessera::build_options>")
+if(MSVC)
+    target_compile_options(tessera_cli_messages PRIVATE /utf-8)
+endif()
+
 if(WIN32) # the CLI uses wmain and the Windows console
 add_executable(tessera_cli cli/main.cpp cli/replay_trace.cpp)
 if(TESSERA_ALLOCATION_METRICS)
@@ -100,7 +113,7 @@ if(TESSERA_ALLOCATION_METRICS)
     target_compile_definitions(tessera_cli PRIVATE TESSERA_ALLOCATION_METRICS=1)
 endif()
 set_target_properties(tessera_cli PROPERTIES OUTPUT_NAME tessera)
-target_link_libraries(tessera_cli PRIVATE Tessera::core Tessera::build_options nlohmann_json::nlohmann_json PicoSHA2::PicoSHA2)
+target_link_libraries(tessera_cli PRIVATE Tessera::core tessera_cli_messages Tessera::build_options nlohmann_json::nlohmann_json PicoSHA2::PicoSHA2)
 if(MSVC)
     target_compile_options(tessera_cli PRIVATE /utf-8)
 endif()

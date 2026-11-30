@@ -12,6 +12,10 @@ if (-not (Test-Path -LiteralPath $ZipPath)) {
     throw "RELEASE_ZIP_MISSING: $ZipPath"
 }
 
+$hadTesseraLang = Test-Path Env:TESSERA_LANG
+$savedTesseraLang = if ($hadTesseraLang) { $env:TESSERA_LANG } else { $null }
+Remove-Item Env:TESSERA_LANG -ErrorAction SilentlyContinue
+
 $tempDir = Join-Path ([IO.Path]::GetTempPath()) ("tessera-rel-check-" + [Guid]::NewGuid().ToString('N'))
 try {
     Expand-Archive -LiteralPath $ZipPath -DestinationPath $tempDir -Force
@@ -29,8 +33,14 @@ try {
     if (($actual -join ',') -cne ($expected -join ',')) {
         throw "RELEASE_BACKENDS_MISMATCH: expected [$($expected -join ', ')], got [$($actual -join ', ')]."
     }
+    & "$PSScriptRoot/verify-cli-language.ps1" -CliPath $cli.FullName
     Write-Host "Release ZIP verified: $($actual -join ', ')."
 } finally {
+    if ($hadTesseraLang) {
+        $env:TESSERA_LANG = $savedTesseraLang
+    } else {
+        Remove-Item Env:TESSERA_LANG -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $tempDir) {
         Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
     }

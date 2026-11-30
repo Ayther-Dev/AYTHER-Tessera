@@ -9,7 +9,7 @@
 namespace tessera::cli {
 namespace {
 void valid(bool condition) {
-  ensure(condition, TESSERA_INVALID_TRACE, "La traza no es válida.");
+  ensure(condition, TESSERA_INVALID_TRACE, messages::MessageId::trace_invalid);
 }
 void keys(const Json &value, std::initializer_list<std::string_view> expected) {
   valid(value.is_object() && value.size() == expected.size());
@@ -155,7 +155,7 @@ ReplayTrace parse_trace(View input) {
   }
   if (invalid_json) {
     fail(TESSERA_INVALID_TRACE, TESSERA_PHASE_VALIDATE,
-         "El JSON de la traza no es válido.");
+         messages::MessageId::trace_invalid_json);
   }
   auto context = init<tessera_context_v1>();
   require_ok(tessera_trace_validate_v1(view(result.bytes), &context), context);
