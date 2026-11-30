@@ -389,7 +389,11 @@ set_tests_properties(unit.cli_language PROPERTIES LABELS "unit;cli" TIMEOUT 30)
 
 if(WIN32) # the CLI and the process-spawning tests are Windows-only for now
 add_executable(tessera_cli_test integration/cli_test.cpp)
+target_include_directories(tessera_cli_test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(tessera_cli_test PRIVATE Tessera::build_options doctest::doctest nlohmann_json::nlohmann_json)
+if(MSVC)
+    target_compile_options(tessera_cli_test PRIVATE /utf-8)
+endif()
 target_compile_definitions(tessera_cli_test PRIVATE
     TESSERA_CLOWN_REFERENCE=$<BOOL:${TESSERA_BUILD_CLOWN_REFERENCE}>
     TESSERA_MEGADRIVE=$<BOOL:${TESSERA_BUILD_MEGADRIVE}>

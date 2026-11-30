@@ -134,5 +134,5 @@ if(NOT source_offer MATCHES "${source_revision}" OR
         NOT source_offer MATCHES "TESSERA_BUILD_CLOWN_REFERENCE")
     message(FATAL_ERROR "PACKAGE_SOURCE_OFFER_INCOMPLETE: fuente, licencia o aviso de referencia no identificados.")
 endif()
-run_checked(PACKAGE_CLI_FAILED "${relocated}/bin/tessera.exe" backend list)
+run_checked(PACKAGE_CLI_FAILED "${CMAKE_COMMAND}" -E env --unset=TESSERA_LANG "${relocated}/bin/tessera.exe" backend list)
 message(STATUS "Paquete reubicado consumido sin dependencias privadas; negativos de versión, CRT, arquitectura y toolset rechazados.")
