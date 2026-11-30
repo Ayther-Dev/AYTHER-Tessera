@@ -62,7 +62,37 @@ public:
     return input_;
   }
   [[nodiscard]] InputLayout input_layout() const noexcept override {
-    return system_->jcart().present() ? kJCartInputLayout : kPadsInputLayout;
+    const bool multitap =
+        system_->jcart().present() ||
+        system_->peripheral(0) == PeripheralType::team_player ||
+        system_->peripheral(1) == PeripheralType::team_player ||
+        (system_->peripheral(0) == PeripheralType::four_way_play &&
+         system_->peripheral(1) == PeripheralType::four_way_play);
+    return multitap ? kJCartInputLayout : kPadsInputLayout;
+  }
+  bool apply_session_control(std::uint32_t id, std::uint64_t value) override {
+    if (id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
+        id == TESSERA_CONTROL_PERIPHERAL_PORT1) {
+      const unsigned port =
+          id == TESSERA_CONTROL_PERIPHERAL_PORT0 ? 0U : 1U;
+      if (value > TESSERA_PERIPHERAL_JUSTIFIER)
+        return false;
+      system_->set_peripheral(port, static_cast<PeripheralType>(value));
+      return true;
+    }
+    if (id == TESSERA_CONTROL_M68K_OVERCLOCK) {
+      if (value < 100 || value > 400)
+        return false;
+      system_->set_m68k_overclock(static_cast<std::uint16_t>(value));
+      return true;
+    }
+    if (id == TESSERA_CONTROL_YM_VARIANT) {
+      if (value > TESSERA_YM_VARIANT_YM3438)
+        return false;
+      system_->set_ym_variant(static_cast<YmVariant>(value));
+      return true;
+    }
+    return false;
   }
   [[nodiscard]] const Bytes &pixels() const noexcept override {
     return pixels_;

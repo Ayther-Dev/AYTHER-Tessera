@@ -402,21 +402,34 @@ tessera_status TESSERA_CALL tessera_controls_submit_v1(
     s->validate_target(in->epoch, in->frame);
     require(in->id != 0 && in->count > 0);
     auto regions = s->region_mask, events = s->event_mask;
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> session_controls;
     unsigned seen{};
     for (std::uint32_t i = 0; i < in->count; ++i) {
       const auto &item = in->items[i];
-      require(item.id >= 1 && item.id <= 2 && item.value_type == 1 &&
-              (item.value & ~UINT64_C(31)) == 0);
+      require(item.id >= 1 && item.id <= 6 && item.value_type == 1);
       const auto bit = 1U << item.id;
       require(!(seen & bit));
       seen |= bit;
-      if (item.id == 1)
-        regions = item.value;
-      else
-        events = item.value;
+      if (item.id <= 2) {
+        require((item.value & ~UINT64_C(31)) == 0);
+        if (item.id == 1)
+          regions = item.value;
+        else
+          events = item.value;
+      } else {
+        if (item.id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
+            item.id == TESSERA_CONTROL_PERIPHERAL_PORT1)
+          require(item.value <= TESSERA_PERIPHERAL_JUSTIFIER);
+        else if (item.id == TESSERA_CONTROL_M68K_OVERCLOCK)
+          require(item.value >= 100 && item.value <= 400);
+        else if (item.id == TESSERA_CONTROL_YM_VARIANT)
+          require(item.value <= TESSERA_YM_VARIANT_YM3438);
+        session_controls.emplace_back(item.id, item.value);
+      }
     }
     require(!s->pending, TESSERA_CONTROL_PENDING);
-    s->pending = Pending{in->id, in->epoch, in->frame, regions, events};
+    s->pending = Pending{in->id, in->epoch, in->frame, regions, events,
+                         std::move(session_controls)};
     return TESSERA_OK;
   });
 }
