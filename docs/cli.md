@@ -1,8 +1,9 @@
-# CLI de verificación nativa
+# Native Verification CLI
 
-La CLI Windows x64 consume exclusivamente `tessera.h`. No accede a clases del
-núcleo, fixtures privados de Gate 0 ni headers internos de sesión/backend.
-Su cierre de FX-01 es autónomo; Engine corresponde a T018 y Runtime a fases posteriores.
+The Windows x64 CLI consumes exclusively `tessera.h`. It does not access core
+classes, private Gate 0 fixtures, or internal session/backend headers. Its
+FX-01 closure is autonomous; Engine corresponds to T018 and Runtime to later
+phases.
 
 ```powershell
 $cli = './build/windows-dev/src/tessera.exe'
@@ -12,78 +13,106 @@ $cli = './build/windows-dev/src/tessera.exe'
 & $cli replay --backend synthetic.complete --content './demo-fixture/content.bin' --config './demo-fixture/config.bin' --initial-memory './demo-fixture/memory.bin' --trace './demo-fixture/trace.json' --frames 60
 ```
 
-`demo` admite los dos IDs sintéticos, scenario `neutral`/`action` y observer
-`off`/`full`/`two-readers`. Defaults: synthetic.complete, action, 60 y off.
-Los frames admitidos son 1..65536. La acción B ocurre en 21..40 para cantidades
-de hasta 60; en 301..600 para cantidades mayores. Los fixtures de aceptación
-usan exactamente 60 o 3000, conforme al [modelo FX-01](../specs/001-mvp-core/contracts/synthetic-codec.md).
+`demo` accepts the two synthetic IDs, scenario `neutral`/`action`, and observer
+`off`/`full`/`two-readers`. Defaults: `synthetic.complete`, `action`, `60`, and
+`off`. Supported frame counts are `1..65536`. Action B occurs in frames
+`21..40` for counts up to `60`, and in `301..600` for larger counts. Acceptance
+fixtures use exactly `60` or `3000`, according to the
+[FX-01 model](../specs/001-mvp-core/contracts/synthetic-codec.md).
 
-La demo comprueba create→pause sin avance→step neutral exactamente uno→reset al
-inicio, antes de ligar la traza y medir su replay. Los hashes publicados comienzan
-en el estado inicial tras ese reset; sesión/época quedan fuera del estado canónico.
-`replay` exige archivos explícitos y no hace ese preflight. `--frames` es opcional
-en replay; por defecto exige completar toda la traza. EOF prematuro es un fallo,
-aunque los frames anteriores hayan sido correctos. EOF exacto devuelve el código
-de API END_OF_TRACE sin otro avance y conserva máquina/cursor/pausa.
+`demo` verifies `create -> pause` without stepping `->` one neutral `step -> reset`
+to the initial state before binding the trace and measuring its replay.
+Published hashes start at the initial state after that reset; session/epoch
+remain outside canonical state. `replay` requires explicit files and does not
+run that preflight. `--frames` is optional in `replay`; by default it requires
+completing the entire trace. Premature EOF is a failure, even if earlier frames
+were valid. Exact EOF returns the `END_OF_TRACE` API code without another step
+and preserves machine/cursor/pause.
 
-`--fixture-dir` escribe content.bin, config.bin, memory.bin, trace.bin y trace.json
-antes del primer avance, para reproducir y alterar entradas en pruebas negativas.
-No genera ROM ni `.ay`. Los archivos se escriben en el directorio indicado;
-volver a usarlo reemplaza esos cinco archivos. Los permisos y hashes de la semilla
-propia constan en [FX-01](../tests/fixtures/synthetic/README.md).
+`--fixture-dir` writes `content.bin`, `config.bin`, `memory.bin`, `trace.bin`,
+and `trace.json` before the first step so inputs can be reproduced and altered
+in negative tests. It does not generate a ROM or `.ay`. Files are written in the
+specified directory; reusing it replaces those five files. Permissions and
+hashes of the own seed are documented in
+[FX-01](../tests/fixtures/synthetic/README.md).
 
-`backend list` declara IDs, versiones, build_id, tipo, sistema y capacidades.
-`detect ARCHIVO [--system mega-drive]` inspecciona bytes mediante la API; no usa
-la extensión para elegir un backend. La CLI conserva los rechazos de contenido
-desconocido/ambiguo/inválido y selección incompatible. Detectar un sistema no
-garantiza que su backend esté compilado y registrado en todos los builds.
+`backend list` reports IDs, versions, `build_id`, kind, system, and
+capabilities. `detect FILE [--system mega-drive]` inspects bytes through the
+API; it does not use the file extension to pick a backend. The CLI preserves
+unknown/ambiguous/invalid content rejections and incompatible overrides.
+Detecting a system does not guarantee that its backend is compiled and
+registered in every build.
 
-## Generación de configuración (`config build`)
+## Language
+
+User-facing CLI messages (`text` in the JSON report and `stderr` on failure)
+are localized. The CLI does **not** consult the operating system language.
+
+- **Precedence:** `--lang VALUE` overrides `TESSERA_LANG`, which overrides the
+  default `en`.
+- **Supported languages:** `en` (English, default) and `es` (Spanish). Additional
+  languages can be added to the catalog without changing CLI logic.
+- **Reserved token:** `--lang VALUE` is recognized as an exact token in any
+  position from `argv[1]` onward (before the command, between `backend` and
+  `list`, at the end, or between options). If `--lang` is missing a value, is
+  repeated, or has an unsupported value, the CLI exits with code `2` and does
+  not write `--report`.
+- **Non-matching tokens:** `--lang=VALUE` and `--LANG VALUE` are **not** the
+  reserved token and are passed through to command parsing.
+- **Literal `--lang` file path:** To pass a file literally named `--lang` to
+  `detect`, pass it with a path prefix such as `.\--lang`.
+- **`TESSERA_LANG`:** An absent or empty `TESSERA_LANG` falls back to `en`. When
+  `--lang` is not provided, an unsupported `TESSERA_LANG` fails with exit code
+  `2` (`cli.lang.invalid_env`). When `--lang` is provided, `TESSERA_LANG` is not
+  validated and is only consulted as a fallback language if `--lang` itself fails
+  before any valid `--lang` value appears.
+
+## Configuration generation (`config build`)
 
 ```powershell
 & $cli config build --backend megadrive --out './config.bin'
 & $cli config build --backend synthetic.complete --out './config.bin' --initial-memory './mem.bin'
 ```
 
-`config build --backend <id> --out <archivo> [--initial-memory <archivo>]`
-invoca `tessera_session_config_build_v1` (ABI 1.2) y escribe los bytes TLV
-canónicos aceptados por `replay` en ese mismo binario:
+`config build --backend <id> --out <file> [--initial-memory <file>]` invokes
+`tessera_session_config_build_v1` (ABI 1.2) and writes the canonical TLV bytes
+accepted by `replay` in that same binary:
 
-- **Memoria por defecto** (cuando se omite `--initial-memory`): `megadrive` y
-  `clownmdemu` usan 65 536 bytes a cero; `mastersystem`, `gamegear` y `sg1000`
-  usan memoria vacía; `synthetic.minimal` y `synthetic.complete` usan la
-  semilla FX-01 de 16 bytes.
-- **Ligadura al build:** el archivo generado incluye el `build_id` de la
-  biblioteca y debe regenerarse en cada build. Un error `INVALID_ARGUMENT` en
-  `PHASE_CREATE` al ejecutar `replay` suele indicar una configuración generada
-  por otro build.
-- **Escritura atómica:** `--out` se escribe mediante un archivo temporal en el
-  mismo directorio y reemplazo atómico (`MoveFileExW` con `WRITE_THROUGH`). Si
-  otro proceso mantiene `--out` abierto, la operación falla con código de salida
-  `1` dejando el archivo original intacto.
-- **Informe JSON y códigos de salida:** devuelve `0` en éxito (con `backend`,
-  `build_id`, `config_bytes`, `config_sha256`, `memory_bytes`, `memory_sha256`
-  y `memory_source` en `"default"` o `"file"`), `1` ante fallos de API/datos/E/S
-  y `2` por uso inválido.
+- **Default memory** (when `--initial-memory` is omitted): `megadrive` and
+  `clownmdemu` use 65,536 zero bytes; `mastersystem`, `gamegear`, and `sg1000`
+  use empty memory; `synthetic.minimal` and `synthetic.complete` use the
+  16-byte FX-01 seed.
+- **Build binding:** The generated file embeds the library `build_id` and must
+  be regenerated for each build. An `INVALID_ARGUMENT` error in `PHASE_CREATE`
+  when running `replay` usually indicates a configuration generated by another
+  build.
+- **Atomic write:** `--out` is written via a temporary file in the same
+  directory and atomic replacement (`MoveFileExW` with `WRITE_THROUGH`). If
+  another process holds `--out` open, the operation fails with exit code `1`,
+  leaving the original file intact.
+- **JSON report and exit codes:** Returns `0` on success (with `backend`,
+  `build_id`, `config_bytes`, `config_sha256`, `memory_bytes`, `memory_sha256`,
+  and `memory_source` set to `"default"` or `"file"`), `1` on API/data/I/O
+  failures, and `2` on invalid usage.
 
-Desde `v0.2.0` la lista incluye `megadrive`, el núcleo Mega Drive propio (spec
-008), antes de los dos sintéticos. Una sesión sin `backend_id` sobre contenido
-Mega Drive se abre con él; ClownMDEmu, que solo existe en el árbol de referencia,
-se elige únicamente por su id. `megadrive` toma dos mandos de 12 controles por
-frame (24 asignaciones, puertos 0 y 1); los sintéticos y ClownMDEmu, un mando de
-8. El orden de controles es el mismo en todos: arriba, abajo, izquierda,
-derecha, A, B, C, start y, en `megadrive`, X, Y, Z y mode.
+Since `v0.2.0`, the list includes `megadrive`, the own Mega Drive core
+(spec 008), before the two synthetic backends. A session without `backend_id`
+on Mega Drive content opens with it; ClownMDEmu, which only exists in the
+reference tree, is selected only by its ID. `megadrive` takes two 12-control
+pads per frame (24 assignments, ports 0 and 1); the synthetic backends and
+ClownMDEmu take one 8-control pad. The control order is the same in all: up,
+down, left, right, A, B, C, start, and on `megadrive`, X, Y, Z, and mode.
 
-## Traza JSON o binaria
+## JSON or binary trace
 
-Un archivo cuyo magic sea `TSTRACE1` se entrega intacto a la API. Alternativamente,
-el JSON tiene exactamente estas claves y se transforma en ese encoding canónico:
+A file whose magic is `TSTRACE1` is passed unchanged to the API. Alternatively,
+JSON input has these exact keys and is encoded into that canonical format:
 
 ```json
 {
   "trace_version": 1,
-  "content_sha256": "64 dígitos hexadecimales del contenido",
-  "config_sha256": "64 dígitos hexadecimales de la configuración",
+  "content_sha256": "64 hex digits of content",
+  "config_sha256": "64 hex digits of config",
   "length": 1,
   "frames": [
     {"frame": 1, "assignments": [
@@ -100,37 +129,134 @@ el JSON tiene exactamente estas claves y se transforma en ese encoding canónico
 }
 ```
 
-Los hashes del ejemplo se sustituyen por los reales del contenido/configuración.
-Se rechazan claves repetidas/desconocidas, floats, campos fuera de rango, huecos,
-orden incorrecto, asignaciones duplicadas e incompletas. No se ordena, deduplica
-ni corrige una traza inválida. Se limita el archivo y encoding a 64 MiB, su longitud
-a 65536 frames y la profundidad JSON a 32. Toda traza pasa `trace_validate` y
-`bind_trace` antes de ejecutar el primer frame; contenido/configuración deben coincidir.
+Example hashes are replaced with the actual content/configuration hashes.
+Duplicate/unknown keys, floats, out-of-range fields, gaps, wrong order, and
+duplicate or incomplete assignments are rejected. Invalid traces are never
+sorted, deduplicated, or repaired. File and encoding size are limited to 64 MiB,
+length to 65,536 frames, and JSON depth to 32. Every trace passes
+`trace_validate` and `bind_trace` before running the first frame; content and
+configuration must match.
 
-## Informes y medición
+## Reports and measurement
 
-stdout contiene un único JSON final, tanto en éxito como en error. stderr contiene
-el diagnóstico humano en español. `--report`, disponible en demo/replay, escribe el mismo JSON; la escritura
-de informes no afirma la atomicidad reservada a checkpoints de T023.
-Exit 0: éxito; 1: fallo de datos/API/E/S; 2: uso inválido.
+`stdout` contains a single final JSON object (`schema_version`: `2`), both on
+success and on error. `stderr` is empty on success; on failure it contains
+`text` followed by a newline in UTF-8 without BOM. `--report`, available in
+`demo` and `replay`, writes the same JSON; report writing does not claim the
+atomicity reserved for T023 checkpoints. Exit `0`: success; `1`: data/API/I/O
+failure; `2`: invalid usage.
 
-Los informes demo/replay preparados identifican API, backend/build, contenido, configuración, traza,
-PID y creación real del proceso (FILETIME UTC en unidades de 100 ns desde 1601),
-además del hash de estado inicial y cantidad solicitada/completada. `frames`
-contiene `{frame,state,video,audio}` para cada frame completado: SHA-256 de
-TSSTATE1 exportado, TSVIDEO1 RGBA8 sin padding y TSAUDIO1 S16LE estéreo originales.
-No se comparan píxeles compuestos ni audio del dispositivo.
-`backend list`, `detect` y los errores tempranos publican los campos disponibles
-para esa operación, sin inventar identidades de una sesión aún no preparada.
+- **Contractual fields vs. localized text:** Every report includes `lang` and a
+  stable `message_id`. Automation and scripts must rely on `code`, `phase`,
+  `context`, and `message_id` — never on `text` or `lang`, which are not
+  contractual. Across languages, reports for the same operation are identical
+  except for `text`, `lang`, `pid`, `process_creation_time_utc_100ns`, and
+  `costs`.
 
-`full` y `two-readers` activan observación por transacción y verifican su
-confirmación. Los dos lectores conservan referencias y cursores independientes;
-esta CLI los lee secuencialmente y declara `concurrent=false`. La concurrencia
-real de capturas se verifica en T012. `off` no solicita capturas ni eventos.
+Prepared `demo`/`replay` reports identify API, backend/build, content,
+configuration, trace, PID, and real process creation time (`FILETIME` UTC in
+100 ns units since 1601), plus the initial state hash and requested/completed
+frame counts. `frames` contains `{frame, state, video, audio}` for each
+completed frame: SHA-256 of exported `TSSTATE1`, `TSVIDEO1` RGBA8 without
+padding, and original stereo S16LE `TSAUDIO1`. Composite pixels and device audio
+are not compared. `backend list`, `detect`, and early errors publish the fields
+available for that operation without inventing identities for an unprepared
+session.
 
-Los costes básicos registran muestras por proceso en microsegundos de reloj
-monotónico: llamada de replay; exportación/encoding/hashing canónico; lecturas de
-observación. Los percentiles usan rango más próximo. Se guardan registros simples
-en un vector reservado; el JSON se construye al terminar o tras un fallo. No incluyen
-setup, preflight, preparación de metadatos o escritura final. No son umbrales de FPS ni aceptación T032,
-y no entran al reloj lógico ni al estado canónico.
+`full` and `two-readers` enable observation per transaction and verify its
+confirmation. Both readers keep independent references and cursors; this CLI
+reads them sequentially and declares `concurrent=false`. Real capture
+concurrency is verified in T012. `off` requests neither captures nor events.
+
+Basic costs record per-process samples in monotonic clock microseconds: replay
+step call, canonical export/encoding/hashing, and observation reads. Percentiles
+use nearest rank. Simple records are stored in a pre-reserved vector; JSON is
+built on completion or failure. They exclude setup, preflight, metadata
+preparation, and final write. They are not FPS thresholds or T032 acceptance,
+and do not enter the logical clock or canonical state.
+
+## Messages
+
+| message_id | en | es |
+| --- | --- | --- |
+| `cli.completed` | Operation completed. | Operación completada. |
+| `cli.out_of_memory` | Not enough memory to complete the operation. | No hay memoria suficiente para completar la operación. |
+| `cli.operation_failed` | The operation could not be completed. | La operación no pudo completarse. |
+| `cli.invalid_data` | The data is not valid. | Los datos no son válidos. |
+| `cli.usage.general` | Usage: tessera backend list \| config build \| detect FILE \| demo \| replay. | Uso: tessera backend list \| config build \| detect ARCHIVO \| demo \| replay. |
+| `cli.usage.backend_list` | Usage: tessera backend list. | Uso: tessera backend list. |
+| `cli.usage.config_build` | Usage: tessera config build --backend ID --out FILE [--initial-memory FILE]. | Uso: tessera config build --backend ID --out ARCHIVO [--initial-memory ARCHIVO]. |
+| `cli.usage.invalid_command` | The command is not valid. | El comando no es válido. |
+| `cli.usage.detect_missing_file` | The file to detect is missing. | Falta el archivo que se desea detectar. |
+| `cli.usage.option_repeated_or_missing_value` | The option is repeated or has no value. | La opción está repetida o no tiene valor. |
+| `cli.usage.option_not_valid` | The option is not valid for this command. | La opción no es válida para este comando. |
+| `cli.usage.observer_not_valid` | The observer must be off, full or two-readers. | La observación debe ser off, full o two-readers. |
+| `cli.usage.frames_out_of_range` | The frame count must be between 1 and 65536. | La cantidad de frames debe estar entre 1 y 65536. |
+| `cli.usage.system_not_valid` | The only explicit system accepted is mega-drive. | El sistema explícito admitido es mega-drive. |
+| `cli.usage.replay_missing_inputs` | Replay requires backend, content, configuration, initial memory and trace. | Replay exige backend, contenido, configuración, memoria inicial y traza. |
+| `cli.lang.missing_value` | The --lang option has no value. | La opción --lang no tiene valor. |
+| `cli.lang.repeated` | The --lang option is repeated. | La opción --lang está repetida. |
+| `cli.lang.invalid_value` | The --lang value is not a supported language. | El valor de --lang no es un idioma admitido. |
+| `cli.lang.invalid_env` | TESSERA_LANG is not a supported language. | TESSERA_LANG no es un idioma admitido. |
+| `cli.io.read_failed` | The requested file cannot be read. | No se puede leer el archivo solicitado. |
+| `cli.io.file_too_large` | The file exceeds the 64 MiB limit. | El archivo supera el límite de 64 MiB. |
+| `cli.io.open_failed` | The requested file cannot be opened. | No se puede abrir el archivo solicitado. |
+| `cli.io.read_incomplete` | The whole file could not be read. | No se pudo leer el archivo completo. |
+| `cli.io.output_open_failed` | The output file cannot be opened. | No se puede abrir el archivo de salida. |
+| `cli.io.write_incomplete` | The whole file could not be written. | No se pudo escribir el archivo completo. |
+| `cli.io.output_path_not_file` | The output path is not a valid file. | La ruta de salida no es un archivo válido. |
+| `cli.io.temp_create_failed` | The temporary output file could not be created. | No se pudo crear el archivo temporal de salida. |
+| `cli.io.output_write_failed` | The output file could not be written. | No se pudo escribir el archivo de salida. |
+| `cli.io.fixture_dir_failed` | The fixture directory could not be prepared. | No se pudo preparar el directorio de fixtures. |
+| `cli.memory.not_regular_file` | The initial memory file does not exist or is not a regular file. | El archivo de memoria inicial no existe o no es regular. |
+| `cli.memory.too_large` | The initial memory exceeds the allowed limit. | La memoria inicial supera el límite permitido. |
+| `cli.process.identity_failed` | The process identity could not be queried. | No se pudo consultar la identidad del proceso. |
+| `cli.backend.no_observation` | The backend does not support observation. | El backend no admite observación. |
+| `cli.backend.invalid_identity` | The backend returned an invalid identity. | El backend devolvió una identidad inválida. |
+| `cli.backend.unavailable` | The requested backend is not available. | El backend solicitado no está disponible. |
+| `cli.observation.capture_mismatch` | The capture does not match the completed frame. | La captura no corresponde al frame completo. |
+| `cli.observation.controls_unconfirmed` | The observation controls were not confirmed. | Falta la confirmación de los controles de observación. |
+| `cli.observation.readers_differ` | The readers did not receive the same capture. | Los lectores no recibieron la misma captura. |
+| `cli.observation.cursors_differ` | The cursors did not receive the same history. | Los cursores no recibieron el mismo historial. |
+| `cli.demo.reset_mismatch` | The demo reset did not reproduce the initial state. | El reinicio de la demo no reprodujo el estado inicial. |
+| `cli.trace.invalid` | The trace is not valid. | La traza no es válida. |
+| `cli.trace.invalid_json` | The trace JSON is not valid. | El JSON de la traza no es válido. |
+| `cli.trace.truncated` | The trace is truncated. | La traza está truncada. |
+| `cli.trace.ended_early` | The trace ended before the requested frames were completed. | La traza terminó antes de completar los frames solicitados. |
+| `cli.trace.missing_end` | The explicit end of the trace is missing. | Falta el final explícito de la traza. |
+| `cli.trace.end_altered_session` | The end of the trace altered the session. | El final de la traza alteró la sesión. |
+| `cli.status.ok` | Operation completed | Operación completada |
+| `cli.status.end_of_trace` | End of trace | Fin de traza |
+| `cli.status.invalid_argument` | Invalid argument | Argumento inválido |
+| `cli.status.abi_incompatible` | Incompatible ABI | ABI incompatible |
+| `cli.status.buffer_too_small` | Buffer too small | Buffer insuficiente |
+| `cli.status.invalid_handle` | Invalid handle | Identificador inválido |
+| `cli.status.wrong_state` | Wrong state | Estado incorrecto |
+| `cli.status.unsupported_capability` | Capability not available | Capacidad no disponible |
+| `cli.status.unknown_content` | Unknown content | Contenido desconocido |
+| `cli.status.ambiguous_content` | Ambiguous content | Contenido ambiguo |
+| `cli.status.invalid_content` | Invalid content | Contenido inválido |
+| `cli.status.implementation_unavailable` | Implementation not available | Implementación no disponible |
+| `cli.status.stale_epoch` | Stale epoch | Época obsoleta |
+| `cli.status.input_late` | Late input | Entrada tardía |
+| `cli.status.input_out_of_order` | Out-of-order input | Entrada fuera de orden |
+| `cli.status.input_duplicate` | Duplicate input | Entrada duplicada |
+| `cli.status.input_incomplete` | Incomplete input | Entrada incompleta |
+| `cli.status.input_contradictory` | Contradictory input | Entrada contradictoria |
+| `cli.status.invalid_trace` | Invalid trace | Traza inválida |
+| `cli.status.budget_exceeded` | Budget exceeded | Presupuesto agotado |
+| `cli.status.control_pending` | Transaction pending | Transacción pendiente |
+| `cli.status.checkpoint_incompatible` | Incompatible checkpoint | Checkpoint incompatible |
+| `cli.status.checkpoint_invalid` | Invalid checkpoint | Checkpoint inválido |
+| `cli.status.io_no_space` | I/O: no space left | E/S sin espacio |
+| `cli.status.io_access_denied` | I/O: access denied | E/S acceso denegado |
+| `cli.status.io_publish_failed` | I/O: publish failed | E/S publicación fallida |
+| `cli.status.io_other` | I/O error | Error de E/S |
+| `cli.status.out_of_memory` | Out of memory | Memoria insuficiente |
+| `cli.status.backend_failure` | Backend failure | Fallo del backend |
+| `cli.status.not_subscribed` | Subscription inactive | Suscripción inactiva |
+| `cli.status.busy` | Core busy running a frame | Núcleo ocupado ejecutando un frame |
+| `cli.status.bios_missing` | BIOS missing | Falta la BIOS |
+| `cli.status.bios_invalid` | Invalid BIOS | BIOS no válida |
+| `cli.status.unknown` | Unknown status code | Código de estado desconocido |
+| `cli.status.cancelled` | ; transaction {t} cancelled, cause={c} | ; transacción {t} cancelada, causa={c} |

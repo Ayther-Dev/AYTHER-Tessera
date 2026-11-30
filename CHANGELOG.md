@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.2.0-rc.11
+
+> Note: From this version onward, changelog entries are written in English.
+
+### Added
+- **CLI localization:** User-facing CLI messages are now localized with `en` as the default language and `es` available via `--lang` or `TESSERA_LANG`.
+- **JSON report v2:** `schema_version` bumped to `2`, adding `lang` and stable `message_id` fields to all CLI reports.
+
+### Changed
+- **API diagnostics (`tessera_status_format_v1`):** Status labels and cancellation fragments are now technical diagnostics in English, including the previously missing `TESSERA_BIOS_MISSING` and `TESSERA_BIOS_INVALID` labels (ABI 1.2 unchanged).
+- **CMake package:** `TESSERA_RUNTIME_TARGET_MISSING` error message in `TesseraConfig.cmake` is now in English.
+
 ## 0.2.0-rc.10
 
 ### Añadido

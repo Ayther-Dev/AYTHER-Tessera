@@ -397,6 +397,17 @@ tessera_copy_diagnostic_runtime(tessera_literal_scan_test)
 add_test(NAME unit.literal_scan COMMAND tessera_literal_scan_test)
 set_tests_properties(unit.literal_scan PROPERTIES LABELS "unit;lint" TIMEOUT 30)
 
+add_executable(tessera_cli_docs_sync_test unit/cli_docs_sync_test.cpp)
+target_include_directories(tessera_cli_docs_sync_test PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_definitions(tessera_cli_docs_sync_test PRIVATE TESSERA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(tessera_cli_docs_sync_test PRIVATE tessera_cli_messages Tessera::build_options doctest::doctest)
+if(MSVC)
+    target_compile_options(tessera_cli_docs_sync_test PRIVATE /utf-8)
+endif()
+tessera_copy_diagnostic_runtime(tessera_cli_docs_sync_test)
+add_test(NAME unit.cli_docs_sync COMMAND tessera_cli_docs_sync_test)
+set_tests_properties(unit.cli_docs_sync PROPERTIES LABELS "unit;docs" TIMEOUT 30)
+
 if(WIN32) # the CLI and the process-spawning tests are Windows-only for now
 add_executable(tessera_cli_test integration/cli_test.cpp)
 target_include_directories(tessera_cli_test PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
