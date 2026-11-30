@@ -29,7 +29,7 @@ try {
     }
     $report = $json | ConvertFrom-Json
     $actual = @($report.backends | ForEach-Object { $_.id })
-    $expected = @('megadrive', 'synthetic.minimal', 'synthetic.complete')
+    $expected = @('megadrive', 'megacd', 'pico', 'synthetic.minimal', 'synthetic.complete')
     if (($actual -join ',') -cne ($expected -join ',')) {
         throw "RELEASE_BACKENDS_MISMATCH: expected [$($expected -join ', ')], got [$($actual -join ', ')]."
     }
