@@ -121,10 +121,14 @@ jobs:
         run: |
           if ('${{ github.ref_name }}'.StartsWith('v0.2.0-')) {
             $backend = @'
-          Includes the `megadrive` Mega Drive product backend, the own core
-          from spec 008 (68000 Moira MIT, Z80 floooh/chips Zlib, YM2612 ymfm
-          BSD-3-Clause, with their licenses), selected by default for Mega Drive
-          content.
+          Includes the own product backends compiled under `TESSERA_BUILD_MEGADRIVE=ON`
+          (`megadrive`, `megacd`, `pico`) and the synthetic backends (`synthetic.minimal`,
+          `synthetic.complete`). `megadrive` (68000 Moira MIT, Z80 floooh/chips Zlib,
+          YM2612 ymfm BSD-3-Clause) is selected by default for Mega Drive content; `megacd`
+          and `pico` are included with unit/synthetic verification while commercial
+          differential parity against `gpgx` remains pending under G4/G6. Master System
+          (`mastersystem`), Game Gear (`gamegear`), and SG-1000 (`sg1000`) remain disabled
+          (`TESSERA_BUILD_SMS=OFF`) until G6 closes.
           '@
           } else {
             $backend = 'Does not include a Mega Drive product backend.'
@@ -141,9 +145,9 @@ jobs:
 
           ### Changes for scripts
 
-          - CLI JSON reports now use `schema_version` 2.
-          - `text` is localized and changes with the selected language; scripts must not parse `text`.
-          - Use `code`, `phase`, `context`, and `message_id` instead.
+          - CLI JSON reports now use ``schema_version`` 2.
+          - ``text`` is localized and changes with the selected language; scripts must not parse ``text``.
+          - Use ``code``, ``phase``, ``context``, and ``message_id`` instead.
           "@ | Set-Content release-notes.md -Encoding utf8NoBOM
           gh release create '${{ github.ref_name }}' `
             "release-out/$env:ASSET_NAME" release-out/CHECKSUMS.sha256 `
