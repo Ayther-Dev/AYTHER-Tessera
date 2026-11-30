@@ -234,3 +234,23 @@ TEST_CASE("T10-MSG-6: composed status fits well within 4096 bytes") {
     }
   }
 }
+
+TEST_CASE("T10-MSG-2: CLI English status labels match API labels") {
+  for (const auto &api_entry : tessera::api::status_labels()) {
+    const auto id = status_message_id(api_entry.code);
+    REQUIRE(id.has_value());
+    CHECK(message_text(*id, Language::en) == api_entry.label);
+  }
+  CHECK(message_text(MessageId::status_unknown, Language::en) ==
+        tessera::api::status_label(12345));
+
+  tessera_context_v1 ctx{};
+  ctx.code = TESSERA_CONTROL_PENDING;
+  ctx.phase = TESSERA_PHASE_STEP;
+  ctx.os_code = 7;
+  ctx.flags = TESSERA_CONTEXT_CONTROL_CANCELLED;
+  ctx.transaction = 42;
+  ctx.cancel_reason = 2;
+  CHECK(compose_status(ctx, Language::en).text ==
+        tessera::api::format_status(ctx));
+}

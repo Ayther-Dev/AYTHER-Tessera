@@ -6,57 +6,51 @@ namespace tessera::api {
 namespace {
 
 constexpr std::array<StatusLabel, 33> kStatusLabels{{
-    {TESSERA_OK, "TESSERA_OK", "Operación completada"},
-    {TESSERA_END_OF_TRACE, "TESSERA_END_OF_TRACE", "Fin de traza"},
-    {TESSERA_INVALID_ARGUMENT, "TESSERA_INVALID_ARGUMENT",
-     "Argumento inválido"},
-    {TESSERA_ABI_INCOMPATIBLE, "TESSERA_ABI_INCOMPATIBLE", "ABI incompatible"},
-    {TESSERA_BUFFER_TOO_SMALL, "TESSERA_BUFFER_TOO_SMALL",
-     "Buffer insuficiente"},
-    {TESSERA_INVALID_HANDLE, "TESSERA_INVALID_HANDLE",
-     "Identificador inválido"},
-    {TESSERA_WRONG_STATE, "TESSERA_WRONG_STATE", "Estado incorrecto"},
+    {TESSERA_OK, "TESSERA_OK", "Operation completed"},
+    {TESSERA_END_OF_TRACE, "TESSERA_END_OF_TRACE", "End of trace"},
+    {TESSERA_INVALID_ARGUMENT, "TESSERA_INVALID_ARGUMENT", "Invalid argument"},
+    {TESSERA_ABI_INCOMPATIBLE, "TESSERA_ABI_INCOMPATIBLE", "Incompatible ABI"},
+    {TESSERA_BUFFER_TOO_SMALL, "TESSERA_BUFFER_TOO_SMALL", "Buffer too small"},
+    {TESSERA_INVALID_HANDLE, "TESSERA_INVALID_HANDLE", "Invalid handle"},
+    {TESSERA_WRONG_STATE, "TESSERA_WRONG_STATE", "Wrong state"},
     {TESSERA_UNSUPPORTED_CAPABILITY, "TESSERA_UNSUPPORTED_CAPABILITY",
-     "Capacidad no disponible"},
-    {TESSERA_UNKNOWN_CONTENT, "TESSERA_UNKNOWN_CONTENT",
-     "Contenido desconocido"},
+     "Capability not available"},
+    {TESSERA_UNKNOWN_CONTENT, "TESSERA_UNKNOWN_CONTENT", "Unknown content"},
     {TESSERA_AMBIGUOUS_CONTENT, "TESSERA_AMBIGUOUS_CONTENT",
-     "Contenido ambiguo"},
-    {TESSERA_INVALID_CONTENT, "TESSERA_INVALID_CONTENT", "Contenido inválido"},
+     "Ambiguous content"},
+    {TESSERA_INVALID_CONTENT, "TESSERA_INVALID_CONTENT", "Invalid content"},
     {TESSERA_IMPLEMENTATION_UNAVAILABLE, "TESSERA_IMPLEMENTATION_UNAVAILABLE",
-     "Implementación no disponible"},
-    {TESSERA_STALE_EPOCH, "TESSERA_STALE_EPOCH", "Época obsoleta"},
-    {TESSERA_INPUT_LATE, "TESSERA_INPUT_LATE", "Entrada tardía"},
+     "Implementation not available"},
+    {TESSERA_STALE_EPOCH, "TESSERA_STALE_EPOCH", "Stale epoch"},
+    {TESSERA_INPUT_LATE, "TESSERA_INPUT_LATE", "Late input"},
     {TESSERA_INPUT_OUT_OF_ORDER, "TESSERA_INPUT_OUT_OF_ORDER",
-     "Entrada fuera de orden"},
-    {TESSERA_INPUT_DUPLICATE, "TESSERA_INPUT_DUPLICATE", "Entrada duplicada"},
-    {TESSERA_INPUT_INCOMPLETE, "TESSERA_INPUT_INCOMPLETE",
-     "Entrada incompleta"},
+     "Out-of-order input"},
+    {TESSERA_INPUT_DUPLICATE, "TESSERA_INPUT_DUPLICATE", "Duplicate input"},
+    {TESSERA_INPUT_INCOMPLETE, "TESSERA_INPUT_INCOMPLETE", "Incomplete input"},
     {TESSERA_INPUT_CONTRADICTORY, "TESSERA_INPUT_CONTRADICTORY",
-     "Entrada contradictoria"},
-    {TESSERA_INVALID_TRACE, "TESSERA_INVALID_TRACE", "Traza inválida"},
-    {TESSERA_BUDGET_EXCEEDED, "TESSERA_BUDGET_EXCEEDED", "Presupuesto agotado"},
-    {TESSERA_CONTROL_PENDING, "TESSERA_CONTROL_PENDING",
-     "Transacción pendiente"},
+     "Contradictory input"},
+    {TESSERA_INVALID_TRACE, "TESSERA_INVALID_TRACE", "Invalid trace"},
+    {TESSERA_BUDGET_EXCEEDED, "TESSERA_BUDGET_EXCEEDED", "Budget exceeded"},
+    {TESSERA_CONTROL_PENDING, "TESSERA_CONTROL_PENDING", "Transaction pending"},
     {TESSERA_CHECKPOINT_INCOMPATIBLE, "TESSERA_CHECKPOINT_INCOMPATIBLE",
-     "Checkpoint incompatible"},
+     "Incompatible checkpoint"},
     {TESSERA_CHECKPOINT_INVALID, "TESSERA_CHECKPOINT_INVALID",
-     "Checkpoint inválido"},
-    {TESSERA_IO_NO_SPACE, "TESSERA_IO_NO_SPACE", "E/S sin espacio"},
+     "Invalid checkpoint"},
+    {TESSERA_IO_NO_SPACE, "TESSERA_IO_NO_SPACE", "I/O: no space left"},
     {TESSERA_IO_ACCESS_DENIED, "TESSERA_IO_ACCESS_DENIED",
-     "E/S acceso denegado"},
+     "I/O: access denied"},
     {TESSERA_IO_PUBLISH_FAILED, "TESSERA_IO_PUBLISH_FAILED",
-     "E/S publicación fallida"},
-    {TESSERA_IO_OTHER, "TESSERA_IO_OTHER", "Error de E/S"},
-    {TESSERA_OUT_OF_MEMORY, "TESSERA_OUT_OF_MEMORY", "Memoria insuficiente"},
-    {TESSERA_BACKEND_FAILURE, "TESSERA_BACKEND_FAILURE", "Fallo del backend"},
-    {TESSERA_NOT_SUBSCRIBED, "TESSERA_NOT_SUBSCRIBED", "Suscripción inactiva"},
-    {TESSERA_BUSY, "TESSERA_BUSY", "Núcleo ocupado ejecutando un frame"},
-    {TESSERA_BIOS_MISSING, "TESSERA_BIOS_MISSING", "Falta la BIOS"},
-    {TESSERA_BIOS_INVALID, "TESSERA_BIOS_INVALID", "BIOS no válida"},
+     "I/O: publish failed"},
+    {TESSERA_IO_OTHER, "TESSERA_IO_OTHER", "I/O error"},
+    {TESSERA_OUT_OF_MEMORY, "TESSERA_OUT_OF_MEMORY", "Out of memory"},
+    {TESSERA_BACKEND_FAILURE, "TESSERA_BACKEND_FAILURE", "Backend failure"},
+    {TESSERA_NOT_SUBSCRIBED, "TESSERA_NOT_SUBSCRIBED", "Subscription inactive"},
+    {TESSERA_BUSY, "TESSERA_BUSY", "Core busy running a frame"},
+    {TESSERA_BIOS_MISSING, "TESSERA_BIOS_MISSING", "BIOS missing"},
+    {TESSERA_BIOS_INVALID, "TESSERA_BIOS_INVALID", "Invalid BIOS"},
 }};
 
-constexpr std::string_view kUnknownStatusLabel = "Código de estado desconocido";
+constexpr std::string_view kUnknownStatusLabel = "Unknown status code";
 
 } // namespace
 
@@ -76,8 +70,8 @@ std::string format_status(const tessera_context_v1 &context) {
              ", phase=" + std::to_string(context.phase) +
              ", os=" + std::to_string(context.os_code) + ")";
   if (context.flags & TESSERA_CONTEXT_CONTROL_CANCELLED)
-    message += "; transacción " + std::to_string(context.transaction) +
-               " cancelada, causa=" + std::to_string(context.cancel_reason);
+    message += "; transaction " + std::to_string(context.transaction) +
+               " cancelled, cause=" + std::to_string(context.cancel_reason);
   return message;
 }
 
