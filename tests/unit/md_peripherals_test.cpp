@@ -205,8 +205,8 @@ TEST_CASE("TP-701: tessera_controls_submit_v1 accepts demand controls on "
   REQUIRE(tessera_session_query_v1(session, &info, &context) == TESSERA_OK);
   CHECK((info.capabilities & TESSERA_CAP_SAFE_CONTROLS) == 0);
 
-  const tessera_control_item_v1 obs_item{TESSERA_CONTROL_OBSERVATION_REGION_MASK,
-                                         TESSERA_VALUE_MASK64, 1};
+  const tessera_control_item_v1 obs_item{
+      TESSERA_CONTROL_OBSERVATION_REGION_MASK, TESSERA_VALUE_MASK64, 1};
   tessera_control_transaction_v1 obs_tx{};
   obs_tx.header = {sizeof(obs_tx), 1, 0};
   obs_tx.epoch = info.frame_id.epoch;
@@ -246,7 +246,8 @@ TEST_CASE("TP-701: tessera_controls_submit_v1 accepts demand controls on "
   step_input.frame = info.frame_id.frame + 1;
   step_input.assignments = assignments.data();
   step_input.count = static_cast<std::uint32_t>(assignments.size());
-  REQUIRE(tessera_session_step_v1(session, &step_input, &context) == TESSERA_OK);
+  REQUIRE(tessera_session_step_v1(session, &step_input, &context) ==
+          TESSERA_OK);
   CHECK((context.flags & TESSERA_CONTEXT_CONTROLS_APPLIED) != 0);
   CHECK(context.transaction == 2);
 
