@@ -330,8 +330,6 @@ tessera_status TESSERA_CALL tessera_controls_submit_v1(
     c.range(in->items, std::uint64_t(in->count) * sizeof(*in->items),
             alignof(tessera_control_item_v1));
     c.start();
-    require(s->machine->capabilities() & TESSERA_CAP_SAFE_CONTROLS,
-            TESSERA_UNSUPPORTED_CAPABILITY);
     s->validate_target(in->epoch, in->frame);
     require(in->id != 0 && in->count > 0);
     auto regions = s->region_mask, events = s->event_mask;
@@ -344,12 +342,16 @@ tessera_status TESSERA_CALL tessera_controls_submit_v1(
       require(!(seen & bit));
       seen |= bit;
       if (item.id <= 2) {
+        require(s->machine->capabilities() & TESSERA_CAP_SAFE_CONTROLS,
+                TESSERA_UNSUPPORTED_CAPABILITY);
         require((item.value & ~UINT64_C(31)) == 0);
         if (item.id == 1)
           regions = item.value;
         else
           events = item.value;
       } else {
+        require(s->machine->supports_session_control(item.id),
+                TESSERA_UNSUPPORTED_CAPABILITY);
         if (item.id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
             item.id == TESSERA_CONTROL_PERIPHERAL_PORT1)
           require(item.value <= TESSERA_PERIPHERAL_JUSTIFIER);
