@@ -126,6 +126,10 @@ inline Bytes configuration(std::string_view id, View build, View memory) {
     sys = TESSERA_SYSTEM_GAME_GEAR;
   else if (id == "sg1000")
     sys = TESSERA_SYSTEM_SG1000;
+  else if (id == "megacd")
+    sys = TESSERA_SYSTEM_MEGA_CD;
+  else if (id == "pico")
+    sys = TESSERA_SYSTEM_PICO;
   const bool native = sys != TESSERA_SYSTEM_NONE && !clown;
   const bool console = sys != TESSERA_SYSTEM_NONE;
   scalar(b, 1, 1, sys);
