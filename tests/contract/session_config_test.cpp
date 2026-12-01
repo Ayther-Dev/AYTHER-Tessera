@@ -52,9 +52,9 @@ std::size_t expected_size_for(std::string_view id) {
   if (id == "megadrive")
     return 2797;
   if (id == "megacd")
-    return 1066;
+    return 2794;
   if (id == "pico")
-    return 1064;
+    return 2792;
   if (id == "mastersystem")
     return 2800;
   if (id == "gamegear")
