@@ -188,6 +188,10 @@ public:
   /// carries over from the machine it replaces (gpgx keeps it through
   /// retro_unserialize, TP-205.3).
   virtual void keep_observation(IEmulatedSystem & /*previous*/) {}
+  [[nodiscard]] virtual bool
+  supports_session_control(std::uint32_t /*id*/) const noexcept {
+    return false;
+  }
   virtual bool apply_session_control(std::uint32_t /*id*/,
                                      std::uint64_t /*value*/) {
     return false;

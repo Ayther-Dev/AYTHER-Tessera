@@ -5,8 +5,12 @@
 #include "md/system.hpp"
 #include "support/md_testrom.hpp"
 #include <doctest/doctest.h>
+#include <tessera/tessera.h>
 
+#include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 using namespace tessera::md;
 
@@ -163,4 +167,89 @@ TEST_CASE("apply_input routes multitap, mouse and lightgun and savestate "
   CHECK(restored->load_state(saved));
   CHECK(restored->peripheral(0) == PeripheralType::team_player);
   CHECK(restored->peripheral(1) == PeripheralType::mega_mouse);
+}
+
+TEST_CASE("TP-701: tessera_controls_submit_v1 accepts demand controls on "
+          "megadrive while refusing observation controls") {
+  const auto rom = tessera::testrom::vint_counter_rom();
+  std::vector<std::uint8_t> sram(65536, 0);
+  tessera_context_v1 context{};
+  context.header = {sizeof(context), 1, 0};
+
+  const std::string backend_name = "megadrive";
+  const tessera_bytes_v1 id_bytes{
+      reinterpret_cast<const std::uint8_t *>(backend_name.data()),
+      backend_name.size()};
+  tessera_session_config_info_v1 cfg_info{};
+  cfg_info.header = {sizeof(cfg_info), 1, 0};
+  cfg_info.backend_id = id_bytes;
+  cfg_info.initial_persistent_memory = {sram.data(), sram.size()};
+  std::uint64_t cfg_required{};
+  std::vector<std::uint8_t> cfg_buf(4096);
+  REQUIRE(tessera_session_config_build_v1(
+              &cfg_info, {cfg_buf.data(), cfg_buf.size()}, &cfg_required,
+              &context) == TESSERA_OK);
+
+  tessera_session_create_info_v1 create{};
+  create.header = {sizeof(create), 1, 0};
+  create.backend_id = id_bytes;
+  create.content = {rom.data(), rom.size()};
+  create.config = {cfg_buf.data(), cfg_required};
+  create.initial_persistent_memory = {sram.data(), sram.size()};
+  create.system_override = TESSERA_SYSTEM_MEGA_DRIVE;
+  tessera_session session{};
+  REQUIRE(tessera_session_create_v1(&create, &session, &context) == TESSERA_OK);
+
+  tessera_session_info_v1 info{};
+  info.header = {sizeof(info), 1, 0};
+  REQUIRE(tessera_session_query_v1(session, &info, &context) == TESSERA_OK);
+  CHECK((info.capabilities & TESSERA_CAP_SAFE_CONTROLS) == 0);
+
+  const tessera_control_item_v1 obs_item{
+      TESSERA_CONTROL_OBSERVATION_REGION_MASK, TESSERA_VALUE_MASK64, 1};
+  tessera_control_transaction_v1 obs_tx{};
+  obs_tx.header = {sizeof(obs_tx), 1, 0};
+  obs_tx.epoch = info.frame_id.epoch;
+  obs_tx.frame = info.frame_id.frame + 1;
+  obs_tx.id = 1;
+  obs_tx.items = &obs_item;
+  obs_tx.count = 1;
+  CHECK(tessera_controls_submit_v1(session, &obs_tx, &context) ==
+        TESSERA_UNSUPPORTED_CAPABILITY);
+
+  const std::array<tessera_control_item_v1, 4> demand_items{{
+      {TESSERA_CONTROL_PERIPHERAL_PORT0, TESSERA_VALUE_MASK64,
+       TESSERA_PERIPHERAL_TEAM_PLAYER},
+      {TESSERA_CONTROL_PERIPHERAL_PORT1, TESSERA_VALUE_MASK64,
+       TESSERA_PERIPHERAL_JUSTIFIER},
+      {TESSERA_CONTROL_M68K_OVERCLOCK, TESSERA_VALUE_MASK64, 200},
+      {TESSERA_CONTROL_YM_VARIANT, TESSERA_VALUE_MASK64,
+       TESSERA_YM_VARIANT_YM3438},
+  }};
+  tessera_control_transaction_v1 demand_tx{};
+  demand_tx.header = {sizeof(demand_tx), 1, 0};
+  demand_tx.epoch = info.frame_id.epoch;
+  demand_tx.frame = info.frame_id.frame + 1;
+  demand_tx.id = 2;
+  demand_tx.items = demand_items.data();
+  demand_tx.count = static_cast<std::uint32_t>(demand_items.size());
+  REQUIRE(tessera_controls_submit_v1(session, &demand_tx, &context) ==
+          TESSERA_OK);
+
+  std::array<tessera_input_assignment_v1, 24> assignments{};
+  for (std::uint16_t p = 0; p < 2; ++p)
+    for (std::uint16_t c = 0; c < 12; ++c)
+      assignments[static_cast<std::size_t>(p) * 12 + c] = {p, c, 0};
+  tessera_input_frame_v1 step_input{};
+  step_input.header = {sizeof(step_input), 1, 0};
+  step_input.epoch = info.frame_id.epoch;
+  step_input.frame = info.frame_id.frame + 1;
+  step_input.assignments = assignments.data();
+  step_input.count = static_cast<std::uint32_t>(assignments.size());
+  REQUIRE(tessera_session_step_v1(session, &step_input, &context) ==
+          TESSERA_OK);
+  CHECK((context.flags & TESSERA_CONTEXT_CONTROLS_APPLIED) != 0);
+  CHECK(context.transaction == 2);
+
+  REQUIRE(tessera_session_close_v1(session, &context) == TESSERA_OK);
 }

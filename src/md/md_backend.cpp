@@ -70,6 +70,13 @@ public:
          system_->peripheral(1) == PeripheralType::four_way_play);
     return multitap ? kJCartInputLayout : kPadsInputLayout;
   }
+  [[nodiscard]] bool
+  supports_session_control(std::uint32_t id) const noexcept override {
+    return id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
+           id == TESSERA_CONTROL_PERIPHERAL_PORT1 ||
+           id == TESSERA_CONTROL_M68K_OVERCLOCK ||
+           id == TESSERA_CONTROL_YM_VARIANT;
+  }
   bool apply_session_control(std::uint32_t id, std::uint64_t value) override {
     if (id == TESSERA_CONTROL_PERIPHERAL_PORT0 ||
         id == TESSERA_CONTROL_PERIPHERAL_PORT1) {
